@@ -4,13 +4,13 @@ Estado: v1, 19-11-2026. Fuente de verdad de las decisiones; el roadmap y la acep
 
 Proyecto: **Monitor**, unión de dos apps de monitoreo de Windows:
 
-- **Base:** BatteryHub — fork de `krisgfx9/Wireless-Device-Battery-Monitor` (GPL-3.0), repo local `battery-monitor`. Aporta shell: widget de taskbar multi-monitor, drivers HID de batería, bandeja, menú, i18n, historial, alertas, updater firmado, instalador Inno per-user.
-- **Se porta:** solo la capa de datos de TraySense — fork de `DMTWEAKS/TraySense` (AGPL-3.0), repo local `usage-monitor`, `traysense.c` (C99, un archivo). Aporta métricas del sistema y sus fuentes de lectura. Su UI (strip propio, UIA, tray, menú, settings, autostart, instalación) **no se porta**.
+- **Base:** BatteryHub — fork de `krisgfx9/Wireless-Device-Battery-Monitor` (GPL-3.0), repo local `monitor`. Aporta shell: widget de taskbar multi-monitor, drivers HID de batería, bandeja, menú, i18n, historial, alertas, updater firmado, instalador Inno per-user.
+- **Se porta:** solo la capa de datos de TraySense — fork de `DMTWEAKS/TraySense` (AGPL-3.0), código en `vendor/traysense/traysense.c` (C99, un archivo). Aporta métricas del sistema y sus fuentes de lectura. Su UI (strip propio, UIA, tray, menú, settings, autostart, instalación) **no se porta**.
 - Licencia resultante: **AGPL-3.0** (la combinación GPL-3.0 + AGPL-3.0 la permite AGPL §13; las partes de BatteryHub quedan bajo GPL-3.0). El nombre y logo "TraySense" no se usan (fuera de su licencia).
 
 ## Objetivo
 
-Una sola app nativa, sin admin, que muestra en la taskbar: métricas del sistema (CPU %, temp, RAM %, GPU %, temp, VRAM, temp SSD, espacio libre en disco) **a la izquierda** y baterías de dispositivos inalámbricos **a la derecha**, con el mismo espaciado entre todos los ítems. Uso personal + compartir con un par de amigos. Repo público propio `ignaciorevainera/monitor`, historial git del fork conservado (remote `upstream` para drivers futuros).
+Una sola app nativa, sin admin, que muestra en la taskbar: métricas del sistema (CPU %, temp, RAM %, GPU %, temp, VRAM, temp SSD, espacio libre en disco) **a la izquierda** y baterías de dispositivos inalámbricos **a la derecha**, con el mismo espaciado entre todos los ítems. Uso personal + compartir con un par de amigos. Repo público propio `ignaciorevainera/monitor`, historial git del fork conservado.
 
 ## No-objetivos
 
@@ -104,7 +104,7 @@ Nuevo submenú **"Métricas"**: por métrica, ubicación radio (Barra/Bandeja/Oc
 ### Build y CI
 
 - `Makefile` + `build.bat`: wildcard `src/metrics/*.cpp`; tests nuevos registrados en el target `test` (patrón de `Makefile:118-126`); `build-linux.sh` sin cambios.
-- `.github/workflows/build.yml:33` se deja como está: al no ser el repo de krisgfx9, todo build es CHANNEL dev ⇒ updater inerte (D4). La activación (clave + `stable` + gate) es backlog y se hace en un solo commit.
+- `.github/workflows/build.yml` no activa `stable` en releases: todo build es CHANNEL dev ⇒ updater inerte (D4). La activación (clave + `stable`) es backlog y se hace en un solo commit.
 
 ### Licencias y atribución
 
@@ -145,7 +145,7 @@ Opciones de orden y gap en menú (D7); selector de unidad para `DiskSpace`; logo
 
 - **UIA/XAML (mayor):** cada build grande de Win11 puede mover el layout; mitigación: modo bandeja siempre disponible; el scan vive confinado al hilo UIA existente.
 - **Overflow (medio):** si appsR falla en un monitor, ese espejo se oculta (regla actual: nunca tapar a ciegas).
-- **Rollback:** el BatteryHub viejo no se desinstala hasta la aceptación de la etapa 3; cualquier etapa abortada deja el status quo funcionando. TraySense se retira recién al final; sus fuentes quedan clonadas.
+- **Rollback:** el BatteryHub viejo no se desinstala hasta la aceptación de la etapa 3; cualquier etapa abortada deja el status quo funcionando. TraySense se retira recién al final; su fuente queda en `vendor/traysense/`.
 - **Updater inerte** hasta backlog: sin riesgo de auto-reemplazo por releases ajenas (CHANNEL dev).
 
 ## Preguntas resueltas durante la revisión (contexto)
