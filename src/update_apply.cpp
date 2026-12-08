@@ -144,7 +144,7 @@ int RunApplyMode(int argc, wchar_t** argv) {
         if (parent) CloseHandle(parent);
         return 2;
     }
-    // Keep the verified installer locked against replacement until setup exits.
+    // Keep the verified installer locked against replacement until setup exits or the wait times out.
     HANDLE guard = CreateFileW(installer.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (guard == INVALID_HANDLE_VALUE || !VerifyFile(installer, hash, bytes)) {
         if (guard != INVALID_HANDLE_VALUE) CloseHandle(guard);
@@ -162,7 +162,15 @@ int RunApplyMode(int argc, wchar_t** argv) {
         DeleteFileW(installer.c_str());
         return 1;
     }
-    WaitForSingleObject(setup, INFINITE);
+    // A hung setup must not trap the helper forever.
+    if (WaitForSingleObject(setup, 30 * 60 * 1000) != WAIT_OBJECT_0) {
+        CloseHandle(setup);
+        CloseHandle(guard);
+        CloseHandle(parent);
+        LogResult(1);
+        Error(L"The update installer did not finish in time. It may still be running; Monitor was not restarted.");
+        return 1;
+    }
     DWORD code = 1;
     GetExitCodeProcess(setup, &code);
     CloseHandle(setup);
