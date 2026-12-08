@@ -98,6 +98,25 @@ def render(paths, size, box, color):
     return img
 
 
+def bmp_entry(img):
+    """Classic 32bpp DIB icon entry: Windows only reliably reads PNG entries at 256 px."""
+    w, h = img.size
+    px = img.load()
+    header = struct.pack("<IiiHHIIiiII", 40, w, h * 2, 1, 32, 0, w * h * 4, 0, 0, 0, 0)
+    xor = bytearray()
+    for y in range(h - 1, -1, -1):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            xor += bytes((b, g, r, a))
+    row = ((w + 31) // 32) * 4
+    and_mask = bytearray(row * h)
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] < 128:
+                and_mask[(h - 1 - y) * row + x // 8] |= 0x80 >> (x % 8)
+    return header + bytes(xor) + bytes(and_mask)
+
+
 def main():
     svg = open(os.path.join(HERE, "app.svg"), encoding="utf-8").read()
     paths = [re.sub(r"\s+", " ", d) for d in re.findall(r'<path[^>]*\sd="([^"]+)"', svg)]
@@ -112,19 +131,23 @@ def main():
     box = ((min(xs) + max(xs)) / 2 - side / 2, (min(ys) + max(ys)) / 2 - side / 2, side)
 
     for name, color in VERSIONS.items():
-        pngs = []
+        images = []
         for s in SIZES:
-            buf = io.BytesIO()
-            render(paths, s, box, color).save(buf, "PNG")
-            pngs.append(buf.getvalue())
+            img = render(paths, s, box, color)
+            if s < 256:
+                images.append(bmp_entry(img))
+            else:
+                buf = io.BytesIO()
+                img.save(buf, "PNG")
+                images.append(buf.getvalue())
         out = io.BytesIO()
         out.write(struct.pack("<HHH", 0, 1, len(SIZES)))
         offset = 6 + 16 * len(SIZES)
-        for s, p in zip(SIZES, pngs):
+        for s, p in zip(SIZES, images):
             d = 0 if s >= 256 else s
             out.write(struct.pack("<BBBBHHII", d, d, 0, 0, 1, 32, len(p), offset))
             offset += len(p)
-        for p in pngs:
+        for p in images:
             out.write(p)
         open(os.path.join(HERE, name), "wb").write(out.getvalue())
         print("wrote", name + ":", ", ".join(map(str, SIZES)))
