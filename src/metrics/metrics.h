@@ -9,8 +9,8 @@
 
 namespace metrics {
 
-enum class Id : int { CpuUsage = 0, CpuTemp, RamUsage, GpuUsage, GpuTemp, Vram, SsdTemp, DiskSpace, OpenCodeUsage, AntigravityUsage };
-inline constexpr int kCount = 10;
+enum class Id : int { CpuUsage = 0, CpuTemp, RamUsage, GpuUsage, GpuTemp, Vram, SsdTemp, DiskSpace, OpenCodeUsage, AntigravityUsage, AntigravityClaudeUsage };
+inline constexpr int kCount = 11;
 
 enum class Where : uint8_t { Bar = 0, Tray = 1, Hidden = 2 };
 enum class DiskDisplay : uint8_t { FreeGb = 0, FreePercent = 1, UsedPercent = 2 };
@@ -30,7 +30,7 @@ struct Config {
 };
 
 inline constexpr Config kDefaultConfig = { {
-    Where::Bar, Where::Bar, Where::Bar, Where::Bar, Where::Bar, Where::Bar, Where::Hidden, Where::Bar, Where::Hidden, Where::Hidden
+    Where::Bar, Where::Bar, Where::Bar, Where::Bar, Where::Bar, Where::Bar, Where::Hidden, Where::Bar, Where::Hidden, Where::Hidden, Where::Hidden
 } };
 
 inline constexpr uint32_t kTrayUidBase = 0x2000;

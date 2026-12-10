@@ -4,6 +4,7 @@
 #include "metrics/overflow.h"
 #include "opencode_icon.h"
 #include "antigravity_icon.h"
+#include "claude_icon.h"
 
 #include <commctrl.h>
 #include <uiautomation.h>
@@ -546,11 +547,17 @@ std::vector<Piece> Layout(int barW, int barH, int& width, int& height,
         int iw = 0;
         if (showGlyph) {
             glyphIdx = (int)out.size();
-            if ((it.openCodeLogo || it.antigravityLogo) && !showWord) {
-                // 12 px wide keeps the logo at the same visual weight as the other strip icons.
-                // Sprite layouts are identical (w, h, pixels); the cast reuses the OpenCode draw path.
-                // Antigravity is square (OpenCode is 4:5 tall): draw it at the 16 px glyph size so its ink matches the other icons.
-                const opencode_icon::Sprite& sp = it.openCodeLogo ? opencode_icon::Strip(g_light, Px(12)) : reinterpret_cast<const opencode_icon::Sprite&>(antigravity_icon::Strip(g_light, Px(16)));
+            if (it.logo != WidgetItem::Logo::None && !showWord) {
+                // OpenCode is 4:5 tall at 12 px; Antigravity/Claude are square at 16 px.
+                // Sprite layouts are identical (w, h, pixels); the casts reuse the OpenCode draw path.
+                const opencode_icon::Sprite* spPtr = nullptr;
+                switch (it.logo) {
+                    case WidgetItem::Logo::OpenCode: spPtr = &opencode_icon::Strip(g_light, Px(12)); break;
+                    case WidgetItem::Logo::Antigravity: spPtr = reinterpret_cast<const opencode_icon::Sprite*>(&antigravity_icon::Strip(g_light, Px(16))); break;
+                    case WidgetItem::Logo::Claude: spPtr = reinterpret_cast<const opencode_icon::Sprite*>(&claude_icon::Strip(g_light, Px(16))); break;
+                    default: break;
+                }
+                const opencode_icon::Sprite& sp = *spPtr;
                 Piece icon;
                 icon.m.w = sp.w;
                 icon.m.h = sp.h;
@@ -763,7 +770,7 @@ bool SameItems(const std::vector<WidgetItem>& a, const std::vector<WidgetItem>& 
             x.accent != y.accent || x.metric != y.metric || x.glyphOverride != y.glyphOverride ||
             x.name != y.name || x.severity != y.severity ||
             x.inlineTempText != y.inlineTempText || x.inlineTempSeverity != y.inlineTempSeverity ||
-            x.word != y.word || x.labelStyle != y.labelStyle || x.openCodeLogo != y.openCodeLogo || x.antigravityLogo != y.antigravityLogo)
+            x.word != y.word || x.labelStyle != y.labelStyle || x.logo != y.logo)
             return false;
     }
     return true;

@@ -155,6 +155,12 @@ int main() {
     b1.ai.meter[0].percent = 61;
     assert(!SameValues(a1, b1));
 
+    assert(static_cast<int>(Id::AntigravityClaudeUsage) == 10);
+    assert(kCount == 11);
+    const uint8_t old10[10] = { 0, 0, 0, 0, 0, 0, 2, 0, 2, 2 };
+    assert(ParseConfig(old10, sizeof(old10), cfg));
+    assert(cfg.where[10] == Where::Hidden);
+
     std::puts("metrics_test: all passed");
     return 0;
 }

@@ -29,6 +29,7 @@
 #include "opencode_dialog.h"
 #include "opencode_icon.h"
 #include "antigravity_icon.h"
+#include "claude_icon.h"
 #include "widget.h"
 #include "update_win.h"
 #include "update_apply.h"
@@ -98,6 +99,8 @@ constexpr int TEMP_THRESHOLDS[] = { 70, 75, 80 };
 DWORD g_metricIntervalMs = 5000;
 metrics::DiskDisplay g_diskDisplay = metrics::DiskDisplay::FreeGb;
 metrics::AiDisplay g_openCodeDisplay = metrics::AiDisplay::All;
+metrics::AiDisplay g_agDisplay = metrics::AiDisplay::All;
+metrics::AiDisplay g_agClaudeDisplay = metrics::AiDisplay::All;
 bool g_openCodeColors = true;
 metrics::Config g_metricCfg = metrics::kDefaultConfig;
 metrics::Snapshot g_metricSnap{};
@@ -135,6 +138,7 @@ constexpr MetricSpec kMetrics[] = {
     { metrics::Id::DiskSpace, 0xE770, L"Disk space",     L"D",    L"DISK" },
     { metrics::Id::OpenCodeUsage, 0xE943, L"OpenCode usage", L"OC", L"AI" },
     { metrics::Id::AntigravityUsage, 0xE945, L"Antigravity usage", L"AG", L"AGY" },
+    { metrics::Id::AntigravityClaudeUsage, 0xE945, L"Antigravity Claude/GPT usage", L"CG", L"CLAUDE" },
 };
 
 // The component an alert belongs to, so its balloon carries that part's icon (CPU, RAM...).
@@ -189,6 +193,9 @@ int g_openCodeBalloonSize = 0;
 HICON g_antigravityTrayIcon = nullptr;
 bool g_antigravityTrayLight = false;
 int g_antigravityTraySize = 0;
+HICON g_claudeTrayIcon = nullptr;
+bool g_claudeTrayLight = false;
+int g_claudeTraySize = 0;
 
 // User-supplied names are presentation-only, keyed by stable DeviceStatus.key.
 // Driver identity, HID polling, brand detection and device diagnostics are unchanged.
@@ -412,15 +419,22 @@ void SaveMetricLabelStyle(int style) {
     DWORD v = static_cast<DWORD>(style);
     RegSetKeyValueW(HKEY_CURRENT_USER, kSettingsKey, L"MetricLabelStyle", REG_DWORD, &v, sizeof(v));
 }
-metrics::AiDisplay LoadOpenCodeDisplay() {
+metrics::AiDisplay LoadAiDisplay(const wchar_t* name) {
     DWORD v = 0, sz = sizeof(v);
-    RegGetValueW(HKEY_CURRENT_USER, kSettingsKey, L"OpenCodeDisplay", RRF_RT_REG_DWORD, nullptr, &v, &sz);
-    return v == 1 ? metrics::AiDisplay::Monthly : metrics::AiDisplay::All;
+    RegGetValueW(HKEY_CURRENT_USER, kSettingsKey, name, RRF_RT_REG_DWORD, nullptr, &v, &sz);
+    switch (v) {
+        case 1: return metrics::AiDisplay::Monthly;
+        case 2: return metrics::AiDisplay::FiveHour;
+        case 3: return metrics::AiDisplay::Weekly;
+        default: return metrics::AiDisplay::All;
+    }
 }
-void SaveOpenCodeDisplay(metrics::AiDisplay mode) {
+void SaveAiDisplay(const wchar_t* name, metrics::AiDisplay mode) {
     DWORD v = static_cast<DWORD>(mode);
-    RegSetKeyValueW(HKEY_CURRENT_USER, kSettingsKey, L"OpenCodeDisplay", REG_DWORD, &v, sizeof(v));
+    RegSetKeyValueW(HKEY_CURRENT_USER, kSettingsKey, name, REG_DWORD, &v, sizeof(v));
 }
+metrics::AiDisplay LoadOpenCodeDisplay() { return LoadAiDisplay(L"OpenCodeDisplay"); }
+void SaveOpenCodeDisplay(metrics::AiDisplay mode) { SaveAiDisplay(L"OpenCodeDisplay", mode); }
 bool LoadOpenCodeColors() {  // colors are on unless the user turned them off
     DWORD v = 1, sz = sizeof(v);
     RegGetValueW(HKEY_CURRENT_USER, kSettingsKey, L"OpenCodeColors", RRF_RT_REG_DWORD, nullptr, &v, &sz);
@@ -964,23 +978,6 @@ const wchar_t* AiErrorReason(metrics::AiError err) {
     }
 }
 
-std::wstring AiTip(const metrics::AiUsage& ai) {
-    if (!ai.ok) {
-        return std::wstring(T(L"OpenCode usage")) + L": " + T(AiErrorReason(ai.error));
-    }
-    const wchar_t* names[3] = { L"5-hour", L"Weekly", L"Monthly" };
-    std::wstring tip = T(L"OpenCode usage");
-    for (int i = 0; i < 3; i++) {
-        tip += L"\n" + std::wstring(T(names[i])) + L": " +
-               metrics::FormatPercent(ai.meter[i].percent, true);
-        const std::wstring reset = metrics::FormatAiReset(ai.meter[i].resetsAt);
-        if (!reset.empty()) {
-            tip += L" (" + TF(L"resets {time}", { { L"time", reset } }) + L")";
-        }
-    }
-    return tip;
-}
-
 const wchar_t* AntigravityErrorReason(metrics::AiError err) {
     switch (err) {
         case metrics::AiError::NoToken:      return L"Antigravity is not signed in (run agy once)";
@@ -992,15 +989,24 @@ const wchar_t* AntigravityErrorReason(metrics::AiError err) {
     }
 }
 
-std::wstring AntigravityTip(const metrics::AiUsage& ag) {
-    if (!ag.ok) {
-        return std::wstring(T(L"Antigravity usage")) + L": " + T(AntigravityErrorReason(ag.error));
+bool AiMeterWanted(int i, metrics::AiDisplay display) {
+    return display == metrics::AiDisplay::All ||
+           (display == metrics::AiDisplay::FiveHour && i == 0) ||
+           (display == metrics::AiDisplay::Weekly && i == 1) ||
+           (display == metrics::AiDisplay::Monthly && i == 2);
+}
+
+std::wstring AiTip(const wchar_t* title, const metrics::AiUsage& ai, metrics::AiDisplay display, bool openCode) {
+    std::wstring tip = T(title);
+    if (!ai.ok) {
+        return tip + L": " + T(openCode ? AiErrorReason(ai.error) : AntigravityErrorReason(ai.error));
     }
-    std::wstring tip = T(L"Antigravity usage");
-    if (ag.meter[1].percent >= 0) {
-        tip += L"\n" + std::wstring(T(L"Weekly")) + L": " +
-               metrics::FormatPercent(ag.meter[1].percent, true);
-        const std::wstring reset = metrics::FormatAiReset(ag.meter[1].resetsAt);
+    const wchar_t* names[3] = { L"5-hour", L"Weekly", L"Monthly" };
+    for (int i = 0; i < 3; i++) {
+        if (!AiMeterWanted(i, display) || ai.meter[i].percent < 0) continue;
+        tip += L"\n" + std::wstring(T(names[i])) + L": " +
+               metrics::FormatPercent(ai.meter[i].percent, true);
+        const std::wstring reset = metrics::FormatAiReset(ai.meter[i].resetsAt);
         if (!reset.empty()) {
             tip += L" (" + TF(L"resets {time}", { { L"time", reset } }) + L")";
         }
@@ -1008,15 +1014,17 @@ std::wstring AntigravityTip(const metrics::AiUsage& ag) {
     return tip;
 }
 
-std::wstring AiTrayTip(const metrics::AiUsage& ai) {
+std::wstring AiTrayTip(const wchar_t* title, const metrics::AiUsage& ai, metrics::AiDisplay display, bool openCode) {
+    std::wstring tip = T(title);
     if (!ai.ok) {
-        std::wstring tip = std::wstring(T(L"OpenCode usage")) + L": " + T(AiErrorReason(ai.error));
+        tip += L": " + std::wstring(T(openCode ? AiErrorReason(ai.error) : AntigravityErrorReason(ai.error)));
         if (tip.size() > 120) tip.resize(120);  // szTip is WCHAR[128]: clamp every branch
         return tip;
     }
-    std::wstring tip = T(L"OpenCode usage") + std::wstring(L" ") + metrics::FormatAiUsage(ai);
+    tip += std::wstring(L" ") + metrics::FormatAiUsage(ai, display);
     const wchar_t* tag[3] = { L"5h", L"W", L"M" };
     for (int i = 0; i < 3; i++) {
+        if (!AiMeterWanted(i, display)) continue;
         const std::wstring reset = metrics::FormatAiReset(ai.meter[i].resetsAt);
         if (!reset.empty()) tip += std::wstring(L" \u00B7 ") + tag[i] + L" " + reset.substr(11, 5);
     }
@@ -1041,24 +1049,25 @@ void ApplyMetricTray(int id) {
     }
     bool ok = g_hasMetricSnap && g_metricSnap.ok[id];
     const bool isDisk = id == static_cast<int>(metrics::Id::DiskSpace);
-    const bool isAi = id == static_cast<int>(metrics::Id::OpenCodeUsage);
+    const bool isOc = id == static_cast<int>(metrics::Id::OpenCodeUsage);
     const bool isAg = id == static_cast<int>(metrics::Id::AntigravityUsage);
+    const bool isCg = id == static_cast<int>(metrics::Id::AntigravityClaudeUsage);
+    const bool isAiLike = isOc || isAg || isCg;
+    const metrics::AiUsage& usage = isOc ? g_metricSnap.ai : isAg ? g_metricSnap.ag : g_metricSnap.agClaude;
+    const metrics::AiDisplay display = isOc ? g_openCodeDisplay : isAg ? g_agDisplay : g_agClaudeDisplay;
     bool isTemp = id == static_cast<int>(metrics::Id::CpuTemp) ||
                   id == static_cast<int>(metrics::Id::GpuTemp) ||
                   id == static_cast<int>(metrics::Id::SsdTemp);
     int sev = !ok ? 0
-                  : isAg ? (g_openCodeColors ? metrics::AiSeverity(g_metricSnap.ag) : 0)
-                  : isAi ? (g_openCodeColors ? metrics::AiSeverity(g_metricSnap.ai) : 0)
+                  : isAiLike ? (g_openCodeColors ? metrics::AiSeverity(usage) : 0)
                   : isDisk ? metrics::DiskSeverity(g_metricSnap.val[id])
                   : isTemp ? metrics::SeverityFor(id, g_metricSnap.val[id]) : 0;
-    int val = ok ? (isAg ? std::clamp(metrics::AiPercent(g_metricSnap.ag, metrics::AiDisplay::All), 0, 100)
-                         : isAi ? std::clamp(metrics::AiPercent(g_metricSnap.ai, g_openCodeDisplay), 0, 100)
+    int val = ok ? (isAiLike ? std::clamp(metrics::AiPercent(usage, display), 0, 100)
                          : isDisk ? std::clamp(static_cast<int>(std::lround(100.0 - g_metricSnap.val[id])), 0, 100)
                          : isTemp ? static_cast<int>(std::lround(g_metricSnap.val[id]))
                                   : std::clamp(static_cast<int>(g_metricSnap.val[id] + 0.5), 0, 100))
                  : -1;
-    std::wstring tip = isAg ? AntigravityTip(g_metricSnap.ag)
-                            : isAi ? AiTrayTip(g_metricSnap.ai)
+    std::wstring tip = isAiLike ? AiTrayTip(spec->name, usage, display, isOc)
                             : isDisk ? DiskTip(g_metricSnap)
                                      : (std::wstring(T(spec->name)) + L": " +
                                         (isTemp ? metrics::FormatTemp(g_metricSnap.val[id], ok)
@@ -1066,8 +1075,8 @@ void ApplyMetricTray(int id) {
     if (id == static_cast<int>(metrics::Id::CpuTemp)) {
         tip += std::wstring(L" (") + T(L"Thermal zone reading, not a CPU die sensor") + L")";
     }
-    if (isAg && tip.size() > 120) tip.resize(120);  // szTip is WCHAR[128]: clamp every branch
-    if (isAi) {
+    if (isAiLike && tip.size() > 120) tip.resize(120);  // szTip is WCHAR[128]: clamp every branch
+    if (isOc) {
         const UINT dpi = g_hwnd ? GetDpiForWindow(g_hwnd) : 0;
         const int size = GetSystemMetricsForDpi(SM_CXSMICON, dpi ? dpi : GetDpiForSystem());
         if (!g_openCodeTrayIcon || g_openCodeTrayLight != g_lightTaskbar || g_openCodeTraySize != size) {
@@ -1090,6 +1099,19 @@ void ApplyMetricTray(int id) {
             g_antigravityTraySize = size;
         }
         TrayCall(e.added ? NIM_MODIFY : NIM_ADD, uid, g_antigravityTrayIcon, tip);
+        e.added = true;
+        return;
+    }
+    if (isCg) {
+        const UINT dpi = g_hwnd ? GetDpiForWindow(g_hwnd) : 0;
+        const int size = GetSystemMetricsForDpi(SM_CXSMICON, dpi ? dpi : GetDpiForSystem());
+        if (!g_claudeTrayIcon || g_claudeTrayLight != g_lightTaskbar || g_claudeTraySize != size) {
+            if (g_claudeTrayIcon) DestroyIcon(g_claudeTrayIcon);
+            g_claudeTrayIcon = claude_icon::CreateSquareIcon(g_lightTaskbar, size);
+            g_claudeTrayLight = g_lightTaskbar;
+            g_claudeTraySize = size;
+        }
+        TrayCall(e.added ? NIM_MODIFY : NIM_ADD, uid, g_claudeTrayIcon, tip);
         e.added = true;
         return;
     }
@@ -1167,21 +1189,22 @@ void UpdateWidget() {
         if (g_metricCfg.where[idx] != metrics::Where::Bar) continue;
         bool ok = g_hasMetricSnap && g_metricSnap.ok[idx];
         bool isDisk = m.id == metrics::Id::DiskSpace;
-        bool isAi = m.id == metrics::Id::OpenCodeUsage;
+        bool isOc = m.id == metrics::Id::OpenCodeUsage;
         bool isAg = m.id == metrics::Id::AntigravityUsage;
+        bool isCg = m.id == metrics::Id::AntigravityClaudeUsage;
+        bool isAiLike = isOc || isAg || isCg;
+        const metrics::AiUsage& usage = isOc ? g_metricSnap.ai : isAg ? g_metricSnap.ag : g_metricSnap.agClaude;
+        const metrics::AiDisplay display = isOc ? g_openCodeDisplay : isAg ? g_agDisplay : g_agClaudeDisplay;
         bool isTemp = m.id == metrics::Id::CpuTemp || m.id == metrics::Id::GpuTemp || m.id == metrics::Id::SsdTemp;
-        std::wstring valText = isAg ? metrics::FormatAiUsage(g_metricSnap.ag, metrics::AiDisplay::All)
-                            : isAi ? metrics::FormatAiUsage(g_metricSnap.ai, g_openCodeDisplay)
+        std::wstring valText = isAiLike ? metrics::FormatAiUsage(usage, display)
                             : isDisk ? DiskText(g_metricSnap, g_diskDisplay, ok)
                             : isTemp ? metrics::FormatTemp(g_metricSnap.val[idx], ok)
                                      : metrics::FormatPercent(g_metricSnap.val[idx], ok);
-        int sev = isAg ? (g_openCodeColors ? metrics::AiSeverity(g_metricSnap.ag) : 0)
-                : isAi ? (g_openCodeColors ? metrics::AiSeverity(g_metricSnap.ai) : 0)
+        int sev = isAiLike ? (g_openCodeColors ? metrics::AiSeverity(usage) : 0)
                 : !ok ? 0 : isDisk ? metrics::DiskSeverity(g_metricSnap.val[idx])
                 : isTemp ? metrics::SeverityFor(idx, g_metricSnap.val[idx]) : 0;
         if (!tip.empty()) tip += L"\n";
-        tip += isAg ? AntigravityTip(g_metricSnap.ag)
-                    : isAi ? AiTip(g_metricSnap.ai)
+        tip += isAiLike ? AiTip(m.name, usage, display, isOc)
                     : isDisk ? DiskTip(g_metricSnap) : (std::wstring(T(m.name)) + L": " + valText);
         if (m.id == metrics::Id::CpuTemp) {
             tip += std::wstring(L" (") + T(L"Thermal zone reading, not a CPU die sensor") + L")";
@@ -1210,8 +1233,7 @@ void UpdateWidget() {
             }
             WidgetItem it;
             it.metric = idx;
-            it.openCodeLogo = isAi;
-            it.antigravityLogo = isAg;
+            it.logo = isOc ? WidgetItem::Logo::OpenCode : isAg ? WidgetItem::Logo::Antigravity : isCg ? WidgetItem::Logo::Claude : WidgetItem::Logo::None;
             it.glyphOverride = componentGlyph;
             it.name = T(m.name);
             it.text = valText;
@@ -1227,8 +1249,7 @@ void UpdateWidget() {
         }
         WidgetItem it;
         it.metric = idx;
-        it.openCodeLogo = isAi;
-        it.antigravityLogo = isAg;
+        it.logo = isOc ? WidgetItem::Logo::OpenCode : isAg ? WidgetItem::Logo::Antigravity : isCg ? WidgetItem::Logo::Claude : WidgetItem::Logo::None;
         it.glyphOverride = m.glyph;
         it.name = T(m.name);
         it.text = valText;
@@ -1399,6 +1420,10 @@ void RedrawAll() {
     if (g_antigravityTrayIcon) {
         DestroyIcon(g_antigravityTrayIcon);
         g_antigravityTrayIcon = nullptr;
+    }
+    if (g_claudeTrayIcon) {
+        DestroyIcon(g_claudeTrayIcon);
+        g_claudeTrayIcon = nullptr;
     }
     for (auto& [k, e] : g_entries) { e.iconSig.clear(); ApplyEntry(e); }
     for (const auto& m : kMetrics) {
@@ -2154,6 +2179,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (g_openCodeTrayIcon) { DestroyIcon(g_openCodeTrayIcon); g_openCodeTrayIcon = nullptr; }
             if (g_openCodeBalloonIcon) { DestroyIcon(g_openCodeBalloonIcon); g_openCodeBalloonIcon = nullptr; }
             if (g_antigravityTrayIcon) { DestroyIcon(g_antigravityTrayIcon); g_antigravityTrayIcon = nullptr; }
+            if (g_claudeTrayIcon) { DestroyIcon(g_claudeTrayIcon); g_claudeTrayIcon = nullptr; }
             if (g_placeholder) TrayDelete(PLACEHOLDER_ID);
             PostQuitMessage(0);
             return 0;
@@ -2399,6 +2425,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     g_metricIntervalMs = LoadMetricIntervalMs();
     g_diskDisplay = LoadDiskDisplay();
     g_openCodeDisplay = LoadOpenCodeDisplay();
+    g_agDisplay = LoadAiDisplay(L"AntigravityDisplay");
+    g_agClaudeDisplay = LoadAiDisplay(L"AntigravityClaudeDisplay");
     g_openCodeColors = LoadOpenCodeColors();
     widget::SetStacked(g_stacked);
     widget::SetBackground(g_widgetBackground);  // remembered by the widget across re-creation

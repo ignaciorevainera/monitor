@@ -3,6 +3,7 @@
 // "[icon] 30%  [icon] 93%". Implemented as a layered child window of the taskbar (Shell_TrayWnd), with a
 // copy on each secondary-monitor taskbar (Shell_SecondaryTrayWnd) next to its clock.
 #include <windows.h>
+#include <cstdint>
 #include <string>
 #include <vector>
 #include "brands.h"
@@ -27,8 +28,8 @@ struct WidgetItem {
     int inlineTempSeverity = 0;
     std::wstring word;
     int labelStyle = 0;
-    bool openCodeLogo = false;
-    bool antigravityLogo = false;
+    enum class Logo : uint8_t { None = 0, OpenCode, Antigravity, Claude };
+    Logo logo = Logo::None;
 };
 
 namespace widget {

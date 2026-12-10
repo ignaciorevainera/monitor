@@ -451,6 +451,8 @@ bool TakeSnapshot(Snapshot& out) {
         out.agClaude = agClaude;
         out.ok[static_cast<int>(Id::AntigravityUsage)] = ag.ok;
         out.val[static_cast<int>(Id::AntigravityUsage)] = ag.ok ? AiPercent(ag, AiDisplay::All) : 0.0;
+        out.ok[static_cast<int>(Id::AntigravityClaudeUsage)] = agClaude.ok;
+        out.val[static_cast<int>(Id::AntigravityClaudeUsage)] = agClaude.ok ? AiPercent(agClaude, AiDisplay::All) : 0.0;
     }
     return true;
 }
