@@ -444,6 +444,12 @@ bool TakeSnapshot(Snapshot& out) {
             ? std::max({ ai.meter[0].percent, ai.meter[1].percent, ai.meter[2].percent })
             : 0.0;
     }
+    AntigravityUsage ag{};
+    if (AntigravitySnapshot(ag)) {
+        out.ag = ag;
+        out.ok[static_cast<int>(Id::AntigravityUsage)] = ag.ok;
+        out.val[static_cast<int>(Id::AntigravityUsage)] = ag.ok ? ag.weeklyPercent : 0.0;
+    }
     return true;
 }
 
@@ -474,6 +480,7 @@ unsigned long __stdcall MetricsWorker(void*) {
     if (!g_wake) g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     EnsureInit();
     StartAiSampler();
+    StartAntigravitySampler();
     for (;;) {
         if (g_quit.load(std::memory_order_acquire)) break;
         if (!g_paused.load(std::memory_order_acquire)) {
@@ -489,6 +496,7 @@ unsigned long __stdcall MetricsWorker(void*) {
             Sleep(g_interval.load(std::memory_order_acquire));
         }
     }
+    StopAntigravitySampler();
     StopAiSampler();
     if (g_q && p_PdhCloseQuery) {
         p_PdhCloseQuery(g_q);

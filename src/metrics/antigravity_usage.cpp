@@ -3,6 +3,7 @@
 #include <wincred.h>
 #include <winhttp.h>
 
+#include <atomic>
 #include <string>
 
 #include "../app_version.h"
@@ -12,6 +13,32 @@
 namespace metrics {
 
 namespace {
+
+std::atomic<bool> g_agStop{ false };
+SRWLOCK g_agLock = SRWLOCK_INIT;
+AntigravityUsage g_agCache{};
+HANDLE g_agWake = nullptr;
+HANDLE g_agThread = nullptr;
+std::atomic<HINTERNET> g_agActiveRequest{ nullptr };
+
+unsigned long __stdcall AntigravityWorker(void*) {
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    for (;;) {
+        if (g_agStop.load(std::memory_order_acquire)) break;
+        AntigravityUsage fetched{};
+        FetchAntigravityUsage(fetched);
+        AcquireSRWLockExclusive(&g_agLock);
+        g_agCache = fetched;
+        ReleaseSRWLockExclusive(&g_agLock);
+        if (g_agStop.load(std::memory_order_acquire)) break;
+        if (g_agWake) {
+            WaitForSingleObject(g_agWake, 5 * 60 * 1000);
+        } else {
+            Sleep(5 * 60 * 1000);
+        }
+    }
+    return 0;
+}
 
 void ZeroString(std::string& s) {
     if (!s.empty()) {
@@ -95,6 +122,7 @@ bool HttpPost(const wchar_t* host, const wchar_t* path, const std::wstring& user
               connection, L"POST", path, nullptr,
               WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)
         : nullptr;
+    if (req) g_agActiveRequest.store(req, std::memory_order_release);  // abortable from StopAntigravitySampler
     DWORD redirect = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
     bool configured = req && WinHttpSetOption(req, WINHTTP_OPTION_REDIRECT_POLICY, &redirect, sizeof(redirect));
     if (configured && !userAgent.empty()) {
@@ -116,6 +144,7 @@ bool HttpPost(const wchar_t* host, const wchar_t* path, const std::wstring& user
     if (googClient) headers += L"x-goog-api-client: gl-node/22.21.1\r\n";
 
     bool sent = configured &&
+                !g_agStop.load(std::memory_order_acquire) &&
                 WinHttpSendRequest(
                     req, headers.c_str(), static_cast<DWORD>(headers.size()),
                     const_cast<char*>(body.data()), static_cast<DWORD>(body.size()),
@@ -124,7 +153,7 @@ bool HttpPost(const wchar_t* host, const wchar_t* path, const std::wstring& user
 
     bool received = false;
     std::string collected;
-    if (sent && WinHttpReceiveResponse(req, nullptr)) {
+    if (sent && !g_agStop.load(std::memory_order_acquire) && WinHttpReceiveResponse(req, nullptr)) {
         DWORD code = 0;
         DWORD size = sizeof(code);
         WinHttpQueryHeaders(
@@ -134,7 +163,7 @@ bool HttpPost(const wchar_t* host, const wchar_t* path, const std::wstring& user
         char buffer[4096];
         DWORD bytes = 0;
         bool complete = false;
-        while (WinHttpReadData(req, buffer, sizeof(buffer), &bytes)) {
+        while (!g_agStop.load(std::memory_order_acquire) && WinHttpReadData(req, buffer, sizeof(buffer), &bytes)) {
             if (bytes == 0) { complete = true; break; }
             collected.append(buffer, bytes);
             if (collected.size() > 64 * 1024) break;
@@ -148,7 +177,8 @@ bool HttpPost(const wchar_t* host, const wchar_t* path, const std::wstring& user
         }
     }
     ZeroString(collected);
-    if (req) WinHttpCloseHandle(req);
+    // Only the side that exchanges req out of g_agActiveRequest closes it; Stop may already have.
+    if (req && g_agActiveRequest.exchange(nullptr, std::memory_order_acq_rel) == req) WinHttpCloseHandle(req);
     if (connection) WinHttpCloseHandle(connection);
     WinHttpCloseHandle(session);
     return received;
@@ -281,6 +311,36 @@ bool FetchAntigravityUsage(AntigravityUsage& out) {
         return false;
     }
     return true;
+}
+
+bool AntigravitySnapshot(AntigravityUsage& out) {
+    AcquireSRWLockShared(&g_agLock);
+    out = g_agCache;
+    ReleaseSRWLockShared(&g_agLock);
+    return true;
+}
+
+void StartAntigravitySampler() {
+    if (g_agThread) return;
+    g_agStop.store(false, std::memory_order_release);
+    if (!g_agWake) g_agWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_agThread = CreateThread(nullptr, 0, AntigravityWorker, nullptr, 0, nullptr);
+}
+
+void StopAntigravitySampler() {
+    g_agStop.store(true, std::memory_order_release);
+    HINTERNET inflight = g_agActiveRequest.exchange(nullptr, std::memory_order_acq_rel);
+    if (inflight) WinHttpCloseHandle(inflight);
+    if (g_agWake) SetEvent(g_agWake);
+    if (g_agThread) {
+        WaitForSingleObject(g_agThread, INFINITE);
+        CloseHandle(g_agThread);
+        g_agThread = nullptr;
+    }
+    if (g_agWake) {
+        CloseHandle(g_agWake);
+        g_agWake = nullptr;
+    }
 }
 
 }  // namespace metrics
