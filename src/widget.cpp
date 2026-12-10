@@ -549,8 +549,8 @@ std::vector<Piece> Layout(int barW, int barH, int& width, int& height,
             if ((it.openCodeLogo || it.antigravityLogo) && !showWord) {
                 // 12 px wide keeps the logo at the same visual weight as the other strip icons.
                 // Sprite layouts are identical (w, h, pixels); the cast reuses the OpenCode draw path.
-                const antigravity_icon::Sprite& agSp = antigravity_icon::Strip(g_light, Px(12));
-                const opencode_icon::Sprite& sp = it.openCodeLogo ? opencode_icon::Strip(g_light, Px(12)) : reinterpret_cast<const opencode_icon::Sprite&>(agSp);
+                // Antigravity is square (OpenCode is 4:5 tall): draw it at the 16 px glyph size so its ink matches the other icons.
+                const opencode_icon::Sprite& sp = it.openCodeLogo ? opencode_icon::Strip(g_light, Px(12)) : reinterpret_cast<const opencode_icon::Sprite&>(antigravity_icon::Strip(g_light, Px(16)));
                 Piece icon;
                 icon.m.w = sp.w;
                 icon.m.h = sp.h;
