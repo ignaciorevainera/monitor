@@ -70,10 +70,11 @@ enum MenuId : UINT {
     ID_TEMP_THRESH_FIRST = 160,   // "Temperature alerts at": 160..162 (70/75/80 C)
     ID_DISK_MODE_FIRST = 163,     // 163..165: FreeGb / FreePercent / UsedPercent
     ID_OPENCODE_KEY = 166, ID_OPENCODE_CLEAR, ID_OPENCODE_GET,
-    ID_OPENCODE_DISPLAY_ALL = 169, ID_OPENCODE_DISPLAY_MONTHLY, ID_OPENCODE_COLORS,
+    ID_OPENCODE_COLORS = 169,
     ID_POLL_FIRST = 500,  // "Check battery every": ID_POLL_FIRST + 0..7
     ID_METRIC_INTERVAL_FIRST = 600,  // "Refresh rate": ID_METRIC_INTERVAL_FIRST + 0..2
     ID_METRIC_WHERE_FIRST = 700,     // per-metric location: ID_METRIC_WHERE_FIRST + id * 4 + where
+    ID_AI_DISPLAY_FIRST = 800,  // + metricId * 4 + slot (0 All, 1 FiveHour, 2 Weekly, 3 Monthly); 800..843 libre
     ID_UPDATE = 200, ID_AUTO_UPDATE,
     ID_LANG_AUTO = 400, ID_LANG_ADD, ID_LANG_FIRST,  // "Language": ID_LANG_FIRST + 0..63
     ID_MONITOR_ALL = 300, ID_MONITOR_MAIN, ID_MONITOR_FIRST,  // "Show the widget on": ID_MONITOR_FIRST + 0..31
@@ -434,7 +435,6 @@ void SaveAiDisplay(const wchar_t* name, metrics::AiDisplay mode) {
     RegSetKeyValueW(HKEY_CURRENT_USER, kSettingsKey, name, REG_DWORD, &v, sizeof(v));
 }
 metrics::AiDisplay LoadOpenCodeDisplay() { return LoadAiDisplay(L"OpenCodeDisplay"); }
-void SaveOpenCodeDisplay(metrics::AiDisplay mode) { SaveAiDisplay(L"OpenCodeDisplay", mode); }
 bool LoadOpenCodeColors() {  // colors are on unless the user turned them off
     DWORD v = 1, sz = sizeof(v);
     RegGetValueW(HKEY_CURRENT_USER, kSettingsKey, L"OpenCodeColors", RRF_RT_REG_DWORD, nullptr, &v, &sz);
@@ -1634,6 +1634,23 @@ void ActivateCpuTemp() {
     ShellExecuteW(g_hwnd, L"runas", helperPath, nullptr, nullptr, SW_HIDE);
 }
 
+void AppendAiDisplayMenu(HMENU parent, const wchar_t* label, int metricId,
+                         metrics::AiDisplay current, bool hasMonthly) {
+    HMENU sub = CreatePopupMenu();
+    UINT first = ID_AI_DISPLAY_FIRST + metricId * 4;
+    AppendMenuW(sub, MF_STRING, first + 0, T(L"All periods"));
+    AppendMenuW(sub, MF_STRING, first + 1, T(L"5-hour only"));
+    AppendMenuW(sub, MF_STRING, first + 2, T(L"Weekly only"));
+    if (hasMonthly) AppendMenuW(sub, MF_STRING, first + 3, T(L"Monthly only"));
+    const metrics::AiDisplay kSlotMode[4] = { metrics::AiDisplay::All, metrics::AiDisplay::FiveHour,
+                                              metrics::AiDisplay::Weekly, metrics::AiDisplay::Monthly };
+    UINT checked = first;
+    for (int slot = 0; slot < (hasMonthly ? 4 : 3); slot++)
+        if (current == kSlotMode[slot]) checked = first + slot;
+    CheckMenuRadioItem(sub, first, first + (hasMonthly ? 3 : 2), checked, MF_BYCOMMAND);
+    AppendMenuW(parent, MF_POPUP, (UINT_PTR)sub, T(label));
+}
+
 void ShowMenu() {
     if (g_dialogOpen) return;
     ApplyMenuTheme(g_lightTaskbar);
@@ -1780,16 +1797,11 @@ void ShowMenu() {
         AppendMenuW(oc, MF_STRING | (HasOpenCodeToken() ? 0 : MF_GRAYED), ID_OPENCODE_CLEAR, T(L"Clear API key"));
         AppendMenuW(oc, MF_STRING, ID_OPENCODE_GET, T(L"Get an API key..."));
         AppendMenuW(oc, MF_SEPARATOR, 0, nullptr);
-        HMENU disp = CreatePopupMenu();
-        AppendMenuW(disp, MF_STRING, ID_OPENCODE_DISPLAY_ALL, T(L"All periods"));
-        AppendMenuW(disp, MF_STRING, ID_OPENCODE_DISPLAY_MONTHLY, T(L"Monthly only"));
-        CheckMenuRadioItem(disp, ID_OPENCODE_DISPLAY_ALL, ID_OPENCODE_DISPLAY_MONTHLY,
-                           g_openCodeDisplay == metrics::AiDisplay::Monthly ? ID_OPENCODE_DISPLAY_MONTHLY
-                                                                                : ID_OPENCODE_DISPLAY_ALL,
-                           MF_BYCOMMAND);
-        AppendMenuW(oc, MF_POPUP, (UINT_PTR)disp, T(L"OpenCode shows"));
+        AppendAiDisplayMenu(oc, L"OpenCode shows", 8, g_openCodeDisplay, true);
         AppendMenuW(oc, MF_STRING | (g_openCodeColors ? MF_CHECKED : 0), ID_OPENCODE_COLORS, T(L"Color by usage"));
         AppendMenuW(mm, MF_POPUP, (UINT_PTR)oc, T(L"OpenCode"));
+        AppendAiDisplayMenu(mm, L"Antigravity shows", 9, g_agDisplay, false);
+        AppendAiDisplayMenu(mm, L"Claude/GPT shows", 10, g_agClaudeDisplay, false);
         if (!g_metricSnap.ok[static_cast<int>(metrics::Id::CpuTemp)]) {
             static pawnio::PioState pioState = pawnio::PioState::Failed;
             static bool pioChecked = false;
@@ -1928,14 +1940,6 @@ void ShowMenu() {
             UpdateWidget();
             ApplyAllMetricTray();
             break;
-        case ID_OPENCODE_DISPLAY_ALL:
-        case ID_OPENCODE_DISPLAY_MONTHLY:
-            g_openCodeDisplay = cmd == ID_OPENCODE_DISPLAY_MONTHLY ? metrics::AiDisplay::Monthly
-                                                                   : metrics::AiDisplay::All;
-            SaveOpenCodeDisplay(g_openCodeDisplay);
-            UpdateWidget();
-            ApplyAllMetricTray();
-            break;
         case ID_OPENCODE_COLORS:
             g_openCodeColors = !g_openCodeColors;
             SaveOpenCodeColors(g_openCodeColors);
@@ -1991,6 +1995,24 @@ void ShowMenu() {
                     SaveMetricsWhere();
                     ApplyMetricTray(id);
                     UpdateWidget();
+                }
+            } else if (cmd >= ID_AI_DISPLAY_FIRST && cmd < ID_AI_DISPLAY_FIRST + metrics::kCount * 4) {
+                int metricId = (cmd - ID_AI_DISPLAY_FIRST) / 4;
+                int slot = (cmd - ID_AI_DISPLAY_FIRST) % 4;
+                const metrics::AiDisplay kSlotMode[4] = { metrics::AiDisplay::All, metrics::AiDisplay::FiveHour,
+                                                          metrics::AiDisplay::Weekly, metrics::AiDisplay::Monthly };
+                metrics::AiDisplay mode = kSlotMode[slot];
+                if (mode == metrics::AiDisplay::Monthly && metricId != static_cast<int>(metrics::Id::OpenCodeUsage)) return;
+                const wchar_t* name = nullptr;
+                metrics::AiDisplay* target = nullptr;
+                if (metricId == static_cast<int>(metrics::Id::OpenCodeUsage)) { name = L"OpenCodeDisplay"; target = &g_openCodeDisplay; }
+                else if (metricId == static_cast<int>(metrics::Id::AntigravityUsage)) { name = L"AntigravityDisplay"; target = &g_agDisplay; }
+                else if (metricId == static_cast<int>(metrics::Id::AntigravityClaudeUsage)) { name = L"AntigravityClaudeDisplay"; target = &g_agClaudeDisplay; }
+                if (name) {
+                    *target = mode;
+                    SaveAiDisplay(name, mode);
+                    UpdateWidget();
+                    ApplyAllMetricTray();
                 }
             } else if (cmd >= ID_LANG_FIRST && cmd < ID_LANG_FIRST + languages.size()) {
                 SetLanguage(languages[cmd - ID_LANG_FIRST].code);
