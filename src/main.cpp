@@ -415,7 +415,7 @@ void SaveMetricLabelStyle(int style) {
 metrics::AiDisplay LoadOpenCodeDisplay() {
     DWORD v = 0, sz = sizeof(v);
     RegGetValueW(HKEY_CURRENT_USER, kSettingsKey, L"OpenCodeDisplay", RRF_RT_REG_DWORD, nullptr, &v, &sz);
-    return v == 1 ? metrics::AiDisplay::MonthlyOnly : metrics::AiDisplay::All;
+    return v == 1 ? metrics::AiDisplay::Monthly : metrics::AiDisplay::All;
 }
 void SaveOpenCodeDisplay(metrics::AiDisplay mode) {
     DWORD v = static_cast<DWORD>(mode);
@@ -1756,7 +1756,7 @@ void ShowMenu() {
         AppendMenuW(disp, MF_STRING, ID_OPENCODE_DISPLAY_ALL, T(L"All periods"));
         AppendMenuW(disp, MF_STRING, ID_OPENCODE_DISPLAY_MONTHLY, T(L"Monthly only"));
         CheckMenuRadioItem(disp, ID_OPENCODE_DISPLAY_ALL, ID_OPENCODE_DISPLAY_MONTHLY,
-                           g_openCodeDisplay == metrics::AiDisplay::MonthlyOnly ? ID_OPENCODE_DISPLAY_MONTHLY
+                           g_openCodeDisplay == metrics::AiDisplay::Monthly ? ID_OPENCODE_DISPLAY_MONTHLY
                                                                                 : ID_OPENCODE_DISPLAY_ALL,
                            MF_BYCOMMAND);
         AppendMenuW(oc, MF_POPUP, (UINT_PTR)disp, T(L"OpenCode shows"));
@@ -1902,7 +1902,7 @@ void ShowMenu() {
             break;
         case ID_OPENCODE_DISPLAY_ALL:
         case ID_OPENCODE_DISPLAY_MONTHLY:
-            g_openCodeDisplay = cmd == ID_OPENCODE_DISPLAY_MONTHLY ? metrics::AiDisplay::MonthlyOnly
+            g_openCodeDisplay = cmd == ID_OPENCODE_DISPLAY_MONTHLY ? metrics::AiDisplay::Monthly
                                                                    : metrics::AiDisplay::All;
             SaveOpenCodeDisplay(g_openCodeDisplay);
             UpdateWidget();
