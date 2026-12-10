@@ -86,6 +86,12 @@ int main() {
         g4, c4));
     assert(!g4.ok);
     assert(c4.ok && c4.meter[1].percent == 70);
+
+    AiUsage g5, c5;
+    assert(ParseAntigravityQuota(
+        R"({"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-weekly","window":"weekly","remainingFraction":1e999}]}]}})",
+        g5, c5));
+    assert(g5.ok && g5.meter[1].percent == 100);
     std::puts("antigravity_usage_test: all passed");
     return 0;
 }

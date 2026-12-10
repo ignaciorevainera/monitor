@@ -98,6 +98,22 @@ bool SameValues(const Snapshot& a, const Snapshot& b) {
             return false;
         }
     }
+    if (a.ag.ok != b.ag.ok || a.ag.error != b.ag.error) return false;
+    for (int i = 0; i < 3; i++) {
+        if (a.ag.meter[i].percent != b.ag.meter[i].percent ||
+            a.ag.meter[i].limited != b.ag.meter[i].limited ||
+            a.ag.meter[i].resetsAt != b.ag.meter[i].resetsAt) {
+            return false;
+        }
+    }
+    if (a.agClaude.ok != b.agClaude.ok || a.agClaude.error != b.agClaude.error) return false;
+    for (int i = 0; i < 3; i++) {
+        if (a.agClaude.meter[i].percent != b.agClaude.meter[i].percent ||
+            a.agClaude.meter[i].limited != b.agClaude.meter[i].limited ||
+            a.agClaude.meter[i].resetsAt != b.agClaude.meter[i].resetsAt) {
+            return false;
+        }
+    }
     return true;
 }
 

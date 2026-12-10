@@ -155,6 +155,23 @@ int main() {
     b1.ai.meter[0].percent = 61;
     assert(!SameValues(a1, b1));
 
+    Snapshot ag1{}, ag2{};
+    ag1.ag.ok = true;
+    ag1.ag.meter[0] = { 9, false, "2026-12-10T20:39:44Z" };
+    ag1.ag.meter[1] = { 31, false, "2026-12-13T20:23:23Z" };
+    ag2 = ag1;
+    assert(SameValues(ag1, ag2));
+    ag2.ag.meter[0].percent = 15;
+    assert(!SameValues(ag1, ag2));
+
+    Snapshot agc1{}, agc2{};
+    agc1.agClaude.ok = true;
+    agc1.agClaude.meter[1] = { 20, false, "2026-12-13T20:23:23Z" };
+    agc2 = agc1;
+    assert(SameValues(agc1, agc2));
+    agc2.agClaude.meter[1].percent = 21;
+    assert(!SameValues(agc1, agc2));
+
     assert(static_cast<int>(Id::AntigravityClaudeUsage) == 10);
     assert(kCount == 11);
     const uint8_t old10[10] = { 0, 0, 0, 0, 0, 0, 2, 0, 2, 2 };

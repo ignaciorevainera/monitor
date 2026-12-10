@@ -476,7 +476,7 @@ bool ParseAntigravityQuota(const std::string& json, AiUsage& gemini, AiUsage& cl
             ExtractBool(bucket, "\"disabled\"", disabled);
 
             int pct = 100;
-            if (!disabled && hasFrac) {
+            if (!disabled && hasFrac && std::isfinite(frac)) {
                 pct = static_cast<int>(std::lround((1.0 - frac) * 100.0));
                 pct = std::max(0, std::min(100, pct));
             }
