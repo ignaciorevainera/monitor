@@ -3,6 +3,7 @@
 #include "i18n.h"
 #include "metrics/overflow.h"
 #include "opencode_icon.h"
+#include "antigravity_icon.h"
 
 #include <commctrl.h>
 #include <uiautomation.h>
@@ -545,9 +546,11 @@ std::vector<Piece> Layout(int barW, int barH, int& width, int& height,
         int iw = 0;
         if (showGlyph) {
             glyphIdx = (int)out.size();
-            if (it.openCodeLogo && !showWord) {
+            if ((it.openCodeLogo || it.antigravityLogo) && !showWord) {
                 // 12 px wide keeps the logo at the same visual weight as the other strip icons.
-                const opencode_icon::Sprite& sp = opencode_icon::Strip(g_light, Px(12));
+                // Sprite layouts are identical (w, h, pixels); the cast reuses the OpenCode draw path.
+                const antigravity_icon::Sprite& agSp = antigravity_icon::Strip(g_light, Px(12));
+                const opencode_icon::Sprite& sp = it.openCodeLogo ? opencode_icon::Strip(g_light, Px(12)) : reinterpret_cast<const opencode_icon::Sprite&>(agSp);
                 Piece icon;
                 icon.m.w = sp.w;
                 icon.m.h = sp.h;
@@ -760,7 +763,7 @@ bool SameItems(const std::vector<WidgetItem>& a, const std::vector<WidgetItem>& 
             x.accent != y.accent || x.metric != y.metric || x.glyphOverride != y.glyphOverride ||
             x.name != y.name || x.severity != y.severity ||
             x.inlineTempText != y.inlineTempText || x.inlineTempSeverity != y.inlineTempSeverity ||
-            x.word != y.word || x.labelStyle != y.labelStyle || x.openCodeLogo != y.openCodeLogo)
+            x.word != y.word || x.labelStyle != y.labelStyle || x.openCodeLogo != y.openCodeLogo || x.antigravityLogo != y.antigravityLogo)
             return false;
     }
     return true;

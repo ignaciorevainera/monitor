@@ -28,6 +28,7 @@ struct WidgetItem {
     std::wstring word;
     int labelStyle = 0;
     bool openCodeLogo = false;
+    bool antigravityLogo = false;
 };
 
 namespace widget {

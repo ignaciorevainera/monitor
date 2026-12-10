@@ -28,6 +28,7 @@
 #include "rename_dialog.h"
 #include "opencode_dialog.h"
 #include "opencode_icon.h"
+#include "antigravity_icon.h"
 #include "widget.h"
 #include "update_win.h"
 #include "update_apply.h"
@@ -185,6 +186,9 @@ int g_openCodeTraySize = 0;
 HICON g_openCodeBalloonIcon = nullptr;
 bool g_openCodeBalloonLight = false;
 int g_openCodeBalloonSize = 0;
+HICON g_antigravityTrayIcon = nullptr;
+bool g_antigravityTrayLight = false;
+int g_antigravityTraySize = 0;
 
 // User-supplied names are presentation-only, keyed by stable DeviceStatus.key.
 // Driver identity, HID polling, brand detection and device diagnostics are unchanged.
@@ -1073,6 +1077,19 @@ void ApplyMetricTray(int id) {
         e.added = true;
         return;
     }
+    if (isAg) {
+        const UINT dpi = g_hwnd ? GetDpiForWindow(g_hwnd) : 0;
+        const int size = GetSystemMetricsForDpi(SM_CXSMICON, dpi ? dpi : GetDpiForSystem());
+        if (!g_antigravityTrayIcon || g_antigravityTrayLight != g_lightTaskbar || g_antigravityTraySize != size) {
+            if (g_antigravityTrayIcon) DestroyIcon(g_antigravityTrayIcon);
+            g_antigravityTrayIcon = antigravity_icon::CreateSquareIcon(g_lightTaskbar, size);
+            g_antigravityTrayLight = g_lightTaskbar;
+            g_antigravityTraySize = size;
+        }
+        TrayCall(e.added ? NIM_MODIFY : NIM_ADD, uid, g_antigravityTrayIcon, tip);
+        e.added = true;
+        return;
+    }
     std::wstring sig = std::to_wstring(val) + (ok ? L"1" : L"0") + std::to_wstring(sev) + (g_lightTaskbar ? L"l" : L"k");
     if (isDisk) {
         sig += L"d" + std::to_wstring(static_cast<int>(g_diskDisplay)) + L"_" +
@@ -1191,6 +1208,7 @@ void UpdateWidget() {
             WidgetItem it;
             it.metric = idx;
             it.openCodeLogo = isAi;
+            it.antigravityLogo = isAg;
             it.glyphOverride = componentGlyph;
             it.name = T(m.name);
             it.text = valText;
@@ -1207,6 +1225,7 @@ void UpdateWidget() {
         WidgetItem it;
         it.metric = idx;
         it.openCodeLogo = isAi;
+        it.antigravityLogo = isAg;
         it.glyphOverride = m.glyph;
         it.name = T(m.name);
         it.text = valText;
@@ -1373,6 +1392,10 @@ void RedrawAll() {
     if (g_openCodeBalloonIcon) {
         DestroyIcon(g_openCodeBalloonIcon);
         g_openCodeBalloonIcon = nullptr;
+    }
+    if (g_antigravityTrayIcon) {
+        DestroyIcon(g_antigravityTrayIcon);
+        g_antigravityTrayIcon = nullptr;
     }
     for (auto& [k, e] : g_entries) { e.iconSig.clear(); ApplyEntry(e); }
     for (const auto& m : kMetrics) {
@@ -2127,6 +2150,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             if (g_openCodeTrayIcon) { DestroyIcon(g_openCodeTrayIcon); g_openCodeTrayIcon = nullptr; }
             if (g_openCodeBalloonIcon) { DestroyIcon(g_openCodeBalloonIcon); g_openCodeBalloonIcon = nullptr; }
+            if (g_antigravityTrayIcon) { DestroyIcon(g_antigravityTrayIcon); g_antigravityTrayIcon = nullptr; }
             if (g_placeholder) TrayDelete(PLACEHOLDER_ID);
             PostQuitMessage(0);
             return 0;
