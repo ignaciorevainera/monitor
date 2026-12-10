@@ -499,6 +499,6 @@ bool ParseAntigravityQuota(const std::string& json, AiUsage& gemini, AiUsage& cl
         claudeGpt.ok = true;
         claudeGpt.error = AiError::None;
     }
-    return claudeGpt.ok || gemini.meter[0].percent >= 0;
+    return gemini.ok || claudeGpt.ok;
 }
 }  // namespace metrics

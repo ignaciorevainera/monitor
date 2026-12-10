@@ -63,7 +63,7 @@ int main() {
     assert(cl.meter[0].resetsAt.empty());
 
     AiUsage g2, c2;
-    assert(!ParseAntigravityQuota(
+    assert(ParseAntigravityQuota(
         R"({"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-weekly","window":"weekly","remainingFraction":0.5}]}]}})",
         g2, c2));
     assert(g2.ok);

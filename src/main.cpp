@@ -996,11 +996,14 @@ std::wstring AntigravityTip(const metrics::AiUsage& ag) {
     if (!ag.ok) {
         return std::wstring(T(L"Antigravity usage")) + L": " + T(AntigravityErrorReason(ag.error));
     }
-    std::wstring tip = std::wstring(T(L"Antigravity usage")) + L"\n" + T(L"Weekly") + L": " +
-                       metrics::FormatPercent(metrics::AiPercent(ag, metrics::AiDisplay::Weekly), true);
-    const std::wstring reset = metrics::FormatAiReset(ag.meter[1].resetsAt);
-    if (!reset.empty()) {
-        tip += L" (" + TF(L"resets {time}", { { L"time", reset } }) + L")";
+    std::wstring tip = T(L"Antigravity usage");
+    if (ag.meter[1].percent >= 0) {
+        tip += L"\n" + std::wstring(T(L"Weekly")) + L": " +
+               metrics::FormatPercent(ag.meter[1].percent, true);
+        const std::wstring reset = metrics::FormatAiReset(ag.meter[1].resetsAt);
+        if (!reset.empty()) {
+            tip += L" (" + TF(L"resets {time}", { { L"time", reset } }) + L")";
+        }
     }
     return tip;
 }
@@ -2266,14 +2269,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
         }
         if (out && out != INVALID_HANDLE_VALUE) {
             std::string line;
-            auto narrow = [](const std::wstring& w) {
-                std::string s;
-                for (wchar_t c : w) s.push_back(static_cast<char>(c));
-                return s;
+            auto pool = [](const metrics::AiUsage& u) {
+                auto pct = [](int p) { return p >= 0 ? std::to_string(p) : std::string("--"); };
+                return pct(u.meter[0].percent) + "/" + pct(u.meter[1].percent);
             };
             if (gemini.ok || claudeGpt.ok) {
-                line = "antigravity gemini=" + narrow(metrics::FormatAiUsage(gemini, metrics::AiDisplay::All)) +
-                       " claude=" + narrow(metrics::FormatAiUsage(claudeGpt, metrics::AiDisplay::All)) + "\r\n";
+                line = "antigravity gemini=" + pool(gemini) + " claude=" + pool(claudeGpt) + "\r\n";
             } else {
                 const char* name = "network";
                 switch (gemini.error) {
