@@ -104,7 +104,12 @@ bool HttpPost(const wchar_t* host, const wchar_t* path, const std::wstring& user
         ZeroWString(ua);
     }
     std::wstring headers;
-    if (!bearer.empty()) headers += L"Authorization: Bearer " + bearer + L"\r\n";
+    headers.reserve(bearer.size() + 128);
+    if (!bearer.empty()) {
+        headers += L"Authorization: Bearer ";
+        headers += bearer;
+        headers += L"\r\n";
+    }
     headers += L"Content-Type: ";
     headers += contentType;
     headers += L"\r\nAccept: */*\r\n";
@@ -134,6 +139,7 @@ bool HttpPost(const wchar_t* host, const wchar_t* path, const std::wstring& user
             collected.append(buffer, bytes);
             if (collected.size() > 64 * 1024) break;
         }
+        SecureZeroMemory(buffer, sizeof(buffer));
         if (complete && status == 200) {
             response = collected;
             received = true;
@@ -165,7 +171,7 @@ bool ExtractTopString(const std::string& json, const char* key, std::string& val
     if (pos >= json.size() || json[pos] != '"') return false;
     const size_t end = json.find('"', pos + 1);
     if (end == std::string::npos) return false;
-    value = json.substr(pos + 1, end - pos - 1);
+    value.assign(json.data() + pos + 1, end - pos - 1);
     return !value.empty();
 }
 
@@ -207,11 +213,14 @@ bool FetchAntigravityUsage(AntigravityUsage& out) {
     };
 
     if (CredentialNeedsRefresh(cred, NowUnixMs()) && !cred.refreshToken.empty()) {
+        std::string encodedRefreshToken = UrlEncodeForm(cred.refreshToken);
         std::string form =
             "client_id=__GOOGLE_OAUTH_CLIENT_ID__"
             "&client_secret=__GOOGLE_OAUTH_CLIENT_SECRET__"
-            "&refresh_token=" + UrlEncodeForm(cred.refreshToken) +
-            "&grant_type=refresh_token";
+            "&refresh_token=";
+        form += encodedRefreshToken;
+        ZeroString(encodedRefreshToken);
+        form += "&grant_type=refresh_token";
         int status = 0;
         std::string response;
         const bool received = HttpPost(
@@ -231,7 +240,7 @@ bool FetchAntigravityUsage(AntigravityUsage& out) {
     }
 
     std::wstring bearer(cred.accessToken.begin(), cred.accessToken.end());
-    const wchar_t* host = L"cloudcode-pa.googleapis.com";
+    const wchar_t* host = L"daily-cloudcode-pa.googleapis.com";
 
     int status = 0;
     std::string response;
