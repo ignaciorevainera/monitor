@@ -21,7 +21,8 @@ struct Snapshot {
     double diskFreeGb{};
     double diskTotalGb{};
     AiUsage ai;
-    AntigravityUsage ag;
+    AiUsage ag;
+    AiUsage agClaude;
 };
 
 struct Config {

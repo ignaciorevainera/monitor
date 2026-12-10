@@ -444,11 +444,13 @@ bool TakeSnapshot(Snapshot& out) {
             ? std::max({ ai.meter[0].percent, ai.meter[1].percent, ai.meter[2].percent })
             : 0.0;
     }
-    AntigravityUsage ag{};
-    if (AntigravitySnapshot(ag)) {
+    AiUsage ag{};
+    AiUsage agClaude{};
+    if (AntigravitySnapshot(ag, agClaude)) {
         out.ag = ag;
+        out.agClaude = agClaude;
         out.ok[static_cast<int>(Id::AntigravityUsage)] = ag.ok;
-        out.val[static_cast<int>(Id::AntigravityUsage)] = ag.ok ? ag.weeklyPercent : 0.0;
+        out.val[static_cast<int>(Id::AntigravityUsage)] = ag.ok ? AiPercent(ag, AiDisplay::All) : 0.0;
     }
     return true;
 }

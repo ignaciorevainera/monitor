@@ -992,13 +992,13 @@ const wchar_t* AntigravityErrorReason(metrics::AiError err) {
     }
 }
 
-std::wstring AntigravityTip(const metrics::AntigravityUsage& ag) {
+std::wstring AntigravityTip(const metrics::AiUsage& ag) {
     if (!ag.ok) {
         return std::wstring(T(L"Antigravity usage")) + L": " + T(AntigravityErrorReason(ag.error));
     }
     std::wstring tip = std::wstring(T(L"Antigravity usage")) + L"\n" + T(L"Weekly") + L": " +
-                       metrics::FormatPercent(ag.weeklyPercent, true);
-    const std::wstring reset = metrics::FormatAiReset(ag.resetsAt);
+                       metrics::FormatPercent(metrics::AiPercent(ag, metrics::AiDisplay::Weekly), true);
+    const std::wstring reset = metrics::FormatAiReset(ag.meter[1].resetsAt);
     if (!reset.empty()) {
         tip += L" (" + TF(L"resets {time}", { { L"time", reset } }) + L")";
     }
@@ -1044,11 +1044,11 @@ void ApplyMetricTray(int id) {
                   id == static_cast<int>(metrics::Id::GpuTemp) ||
                   id == static_cast<int>(metrics::Id::SsdTemp);
     int sev = !ok ? 0
-                  : isAg ? (g_openCodeColors ? metrics::AntigravitySeverity(g_metricSnap.ag) : 0)
+                  : isAg ? (g_openCodeColors ? metrics::AiSeverity(g_metricSnap.ag) : 0)
                   : isAi ? (g_openCodeColors ? metrics::AiSeverity(g_metricSnap.ai) : 0)
                   : isDisk ? metrics::DiskSeverity(g_metricSnap.val[id])
                   : isTemp ? metrics::SeverityFor(id, g_metricSnap.val[id]) : 0;
-    int val = ok ? (isAg ? std::clamp(g_metricSnap.ag.weeklyPercent, 0, 100)
+    int val = ok ? (isAg ? std::clamp(metrics::AiPercent(g_metricSnap.ag, metrics::AiDisplay::All), 0, 100)
                          : isAi ? std::clamp(metrics::AiPercent(g_metricSnap.ai, g_openCodeDisplay), 0, 100)
                          : isDisk ? std::clamp(static_cast<int>(std::lround(100.0 - g_metricSnap.val[id])), 0, 100)
                          : isTemp ? static_cast<int>(std::lround(g_metricSnap.val[id]))
@@ -1167,12 +1167,12 @@ void UpdateWidget() {
         bool isAi = m.id == metrics::Id::OpenCodeUsage;
         bool isAg = m.id == metrics::Id::AntigravityUsage;
         bool isTemp = m.id == metrics::Id::CpuTemp || m.id == metrics::Id::GpuTemp || m.id == metrics::Id::SsdTemp;
-        std::wstring valText = isAg ? metrics::FormatAntigravityUsage(g_metricSnap.ag)
+        std::wstring valText = isAg ? metrics::FormatAiUsage(g_metricSnap.ag, metrics::AiDisplay::All)
                             : isAi ? metrics::FormatAiUsage(g_metricSnap.ai, g_openCodeDisplay)
                             : isDisk ? DiskText(g_metricSnap, g_diskDisplay, ok)
                             : isTemp ? metrics::FormatTemp(g_metricSnap.val[idx], ok)
                                      : metrics::FormatPercent(g_metricSnap.val[idx], ok);
-        int sev = isAg ? (g_openCodeColors ? metrics::AntigravitySeverity(g_metricSnap.ag) : 0)
+        int sev = isAg ? (g_openCodeColors ? metrics::AiSeverity(g_metricSnap.ag) : 0)
                 : isAi ? (g_openCodeColors ? metrics::AiSeverity(g_metricSnap.ai) : 0)
                 : !ok ? 0 : isDisk ? metrics::DiskSeverity(g_metricSnap.val[idx])
                 : isTemp ? metrics::SeverityFor(idx, g_metricSnap.val[idx]) : 0;
@@ -2257,21 +2257,26 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     if (cmdLine && wcsstr(cmdLine, L"--list")) return ListToConsole(false);
     if (cmdLine && wcsstr(cmdLine, L"--dump")) return ListToConsole(true);
     if (cmdLine && wcsstr(cmdLine, L"--ag-usage")) {
-        metrics::AntigravityUsage usage;
-        metrics::FetchAntigravityUsage(usage);
+        metrics::AiUsage gemini;
+        metrics::AiUsage claudeGpt;
+        metrics::FetchAntigravityUsage(gemini, claudeGpt);
         HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
         if (!out || out == INVALID_HANDLE_VALUE) {
             if (AttachConsole(ATTACH_PARENT_PROCESS)) out = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
         }
         if (out && out != INVALID_HANDLE_VALUE) {
             std::string line;
-            if (usage.ok) {
-                char buf[128];
-                std::snprintf(buf, sizeof(buf), "antigravity weekly=%d%% reset=%s\r\n", usage.weeklyPercent, usage.resetsAt.c_str());
-                line = buf;
+            auto narrow = [](const std::wstring& w) {
+                std::string s;
+                for (wchar_t c : w) s.push_back(static_cast<char>(c));
+                return s;
+            };
+            if (gemini.ok || claudeGpt.ok) {
+                line = "antigravity gemini=" + narrow(metrics::FormatAiUsage(gemini, metrics::AiDisplay::All)) +
+                       " claude=" + narrow(metrics::FormatAiUsage(claudeGpt, metrics::AiDisplay::All)) + "\r\n";
             } else {
                 const char* name = "network";
-                switch (usage.error) {
+                switch (gemini.error) {
                 case metrics::AiError::None: name = "none"; break;
                 case metrics::AiError::NoToken: name = "no-token"; break;
                 case metrics::AiError::Unauthorized: name = "unauthorized"; break;

@@ -13,25 +13,16 @@ struct AntigravityCredential {
     long long expiryUnixMs = 0;
 };
 
-struct AntigravityUsage {
-    int weeklyPercent = -1;
-    std::string resetsAt;
-    bool ok = false;
-    AiError error = AiError::NoToken;
-};
-
 bool DecodeKeyringStorage(const std::string& raw, std::string& json);
 bool ParseKeyringCredential(const std::string& json, AntigravityCredential& out);
 bool ParseRfc3339UtcMs(const std::string& iso, long long& out);
 bool CredentialNeedsRefresh(const AntigravityCredential& cred, long long nowUnixMs);
 std::string UrlEncodeForm(const std::string& value);
 std::string LoadCodeAssistProject(const std::string& json);
-bool ParseQuotaSummary(const std::string& json, AntigravityUsage& out);
-std::wstring FormatAntigravityUsage(const AntigravityUsage& usage);
-int AntigravitySeverity(const AntigravityUsage& usage);
+bool ParseAntigravityQuota(const std::string& json, AiUsage& gemini, AiUsage& claudeGpt);
 
-bool FetchAntigravityUsage(AntigravityUsage& out);
-bool AntigravitySnapshot(AntigravityUsage& out);
+bool FetchAntigravityUsage(AiUsage& gemini, AiUsage& claudeGpt);
+bool AntigravitySnapshot(AiUsage& gemini, AiUsage& claudeGpt);
 void StartAntigravitySampler();
 void StopAntigravitySampler();
 

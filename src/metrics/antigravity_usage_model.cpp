@@ -413,26 +413,30 @@ std::string LoadCodeAssistProject(const std::string& json) {
     return "";
 }
 
-bool ParseQuotaSummary(const std::string& json, AntigravityUsage& out) {
+bool ParseAntigravityQuota(const std::string& json, AiUsage& gemini, AiUsage& claudeGpt) {
+    gemini = AiUsage{};
+    gemini.error = AiError::Parse;
+    gemini.meter[2].percent = -1;
+    claudeGpt = AiUsage{};
+    claudeGpt.error = AiError::Parse;
+    claudeGpt.meter[2].percent = -1;
+
     std::vector<std::string> groups;
     if (!ExtractArrayObjects(json, "\"groups\"", groups)) {
         std::string response;
         if (!ExtractObject(json, "\"response\"", response) ||
             !ExtractArrayObjects(response, "\"groups\"", groups)) {
-            out = AntigravityUsage{};
-            out.error = AiError::Parse;
             return false;
         }
     }
 
-    int bestRank = -1;
-    AntigravityUsage best;
+    bool gemFound = false;
+    bool clFound = false;
 
     for (const std::string& group : groups) {
         std::string displayName;
         ExtractString(group, "\"displayName\"", displayName);
-        // A Claude/GPT third-party group is never the Gemini bucket.
-        if (ContainsCi(displayName, "claude") || ContainsCi(displayName, "gpt")) continue;
+        const bool claudeByName = ContainsCi(displayName, "claude") || ContainsCi(displayName, "gpt");
         const bool geminiByName = ContainsCi(displayName, "gemini");
 
         std::vector<std::string> buckets;
@@ -444,17 +448,27 @@ bool ParseQuotaSummary(const std::string& json, AntigravityUsage& out) {
             ExtractString(bucket, "\"bucketId\"", bucketId);
             ExtractString(bucket, "\"window\"", window);
 
+            const bool fiveHour = (window == "5h") || EndsWith(bucketId, "-5h");
             const bool weekly = (window == "weekly") || EndsWith(bucketId, "-weekly");
-            if (!weekly) continue;
+            if (!fiveHour && !weekly) continue;
 
-            const bool exactId = (bucketId == "gemini-weekly");
-            const bool geminiById = ContainsCi(bucketId, "gemini");
-            const bool isGemini = geminiByName || exactId ||
-                                  (displayName.empty() && geminiById);
-            if (!isGemini) continue;
-
-            const int rank = exactId ? 2 : 1;
-            if (rank <= bestRank) continue;
+            AiUsage* target = nullptr;
+            bool* found = nullptr;
+            if (claudeByName) {
+                target = &claudeGpt;
+                found = &clFound;
+            } else if (geminiByName) {
+                target = &gemini;
+                found = &gemFound;
+            } else if (ContainsCi(bucketId, "3p")) {
+                target = &claudeGpt;
+                found = &clFound;
+            } else if (ContainsCi(bucketId, "gemini")) {
+                target = &gemini;
+                found = &gemFound;
+            } else {
+                continue;
+            }
 
             double frac = 0.0;
             const bool hasFrac = ExtractDouble(bucket, "\"remainingFraction\"", frac);
@@ -470,33 +484,21 @@ bool ParseQuotaSummary(const std::string& json, AntigravityUsage& out) {
             std::string resetTime;
             ExtractString(bucket, "\"resetTime\"", resetTime);
 
-            bestRank = rank;
-            best.weeklyPercent = pct;
-            best.resetsAt = resetTime;
-            best.ok = true;
-            best.error = AiError::None;
+            AiMeter& meter = target->meter[fiveHour ? 0 : 1];
+            meter.percent = pct;
+            meter.resetsAt = resetTime;
+            *found = true;
         }
     }
 
-    if (bestRank < 0) {
-        out = AntigravityUsage{};
-        out.error = AiError::Parse;
-        return false;
+    if (gemFound) {
+        gemini.ok = true;
+        gemini.error = AiError::None;
     }
-    out = best;
-    return true;
+    if (clFound) {
+        claudeGpt.ok = true;
+        claudeGpt.error = AiError::None;
+    }
+    return claudeGpt.ok || gemini.meter[0].percent >= 0;
 }
-
-std::wstring FormatAntigravityUsage(const AntigravityUsage& usage) {
-    if (!usage.ok) return L"--";
-    return std::to_wstring(usage.weeklyPercent) + L"%";
-}
-
-int AntigravitySeverity(const AntigravityUsage& usage) {
-    if (!usage.ok) return 0;
-    if (usage.weeklyPercent >= 100) return 2;
-    if (usage.weeklyPercent >= 80) return 1;
-    return 0;
-}
-
 }  // namespace metrics

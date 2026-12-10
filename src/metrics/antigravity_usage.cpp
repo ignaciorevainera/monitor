@@ -16,7 +16,8 @@ namespace {
 
 std::atomic<bool> g_agStop{ false };
 SRWLOCK g_agLock = SRWLOCK_INIT;
-AntigravityUsage g_agCache{};
+AiUsage g_agCache{};
+AiUsage g_agClaudeCache{};
 HANDLE g_agWake = nullptr;
 HANDLE g_agThread = nullptr;
 std::atomic<HINTERNET> g_agActiveRequest{ nullptr };
@@ -25,10 +26,12 @@ unsigned long __stdcall AntigravityWorker(void*) {
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
     for (;;) {
         if (g_agStop.load(std::memory_order_acquire)) break;
-        AntigravityUsage fetched{};
-        FetchAntigravityUsage(fetched);
+        AiUsage fetched{};
+        AiUsage fetchedClaude{};
+        FetchAntigravityUsage(fetched, fetchedClaude);
         AcquireSRWLockExclusive(&g_agLock);
         g_agCache = fetched;
+        g_agClaudeCache = fetchedClaude;
         ReleaseSRWLockExclusive(&g_agLock);
         if (g_agStop.load(std::memory_order_acquire)) break;
         if (g_agWake) {
@@ -216,12 +219,14 @@ std::string JsonEscape(const std::string& value) {
 
 }  // namespace
 
-bool FetchAntigravityUsage(AntigravityUsage& out) {
-    out = AntigravityUsage{};
+bool FetchAntigravityUsage(AiUsage& gemini, AiUsage& claudeGpt) {
+    gemini = AiUsage{};
+    claudeGpt = AiUsage{};
 
     std::string blob;
     if (!ReadKeyringBlob(blob)) {
-        out.error = AiError::NoToken;
+        gemini.error = AiError::NoToken;
+        claudeGpt.error = AiError::NoToken;
         return false;
     }
     std::string json;
@@ -231,14 +236,16 @@ bool FetchAntigravityUsage(AntigravityUsage& out) {
     ZeroString(json);
     if (!parsed || cred.accessToken.empty()) {
         ZeroCredential(cred);
-        out.error = AiError::NoToken;
+        gemini.error = AiError::NoToken;
+        claudeGpt.error = AiError::NoToken;
         return false;
     }
 
     auto fail = [&](AiError error) {
         ZeroCredential(cred);
-        out = AntigravityUsage{};
-        out.error = error;
+        gemini = AiUsage{};
+        gemini.error = error;
+        claudeGpt = gemini;
         return false;
     };
 
@@ -303,19 +310,16 @@ bool FetchAntigravityUsage(AntigravityUsage& out) {
     if (!received) return fail(AiError::Network);
     if (status != 200) return fail(ErrorForStatus(status));
 
-    const bool ok = ParseQuotaSummary(response, out);
+    const bool ok = ParseAntigravityQuota(response, gemini, claudeGpt);
     ZeroString(response);
     ZeroCredential(cred);
-    if (!ok) {
-        out.error = AiError::Parse;
-        return false;
-    }
-    return true;
+    return ok;
 }
 
-bool AntigravitySnapshot(AntigravityUsage& out) {
+bool AntigravitySnapshot(AiUsage& gemini, AiUsage& claudeGpt) {
     AcquireSRWLockShared(&g_agLock);
-    out = g_agCache;
+    gemini = g_agCache;
+    claudeGpt = g_agClaudeCache;
     ReleaseSRWLockShared(&g_agLock);
     return true;
 }

@@ -42,55 +42,50 @@ int main() {
     assert(LoadCodeAssistProject(R"({"cloudaicompanionProject":{"projectId":"proj-field"}})") == "proj-field");
     assert(LoadCodeAssistProject(R"({})").empty());
 
-    const std::string quota =
-        R"({"response":{"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-weekly","window":"weekly","remainingFraction":0.71854556,"resetTime":"2026-12-13T20:23:23Z"}]},{"displayName":"Claude and GPT models","buckets":[{"bucketId":"3p-weekly","window":"weekly","remainingFraction":1}]}]}})";
-    AntigravityUsage u;
-    assert(ParseQuotaSummary(quota, u));
-    assert(u.ok && u.weeklyPercent == 28);
-    assert(u.resetsAt == "2026-12-13T20:23:23Z");
-    assert(FormatAntigravityUsage(u) == L"28%");
+    const std::string quota = R"({"response":{"groups":[
+     {"displayName":"Gemini Models","buckets":[
+       {"bucketId":"gemini-weekly","window":"weekly","remainingFraction":0.68780273,"resetTime":"2026-12-13T20:23:23Z"},
+       {"bucketId":"gemini-5h","window":"5h","remainingFraction":0.90702885,"resetTime":"2026-12-10T20:39:44Z"}]},
+     {"displayName":"Claude and GPT models","buckets":[
+       {"bucketId":"3p-weekly","window":"weekly","remainingFraction":1},
+       {"bucketId":"3p-5h","window":"5h","remainingFraction":1}]}]}})";
+    AiUsage gem;
+    AiUsage cl;
+    assert(ParseAntigravityQuota(quota, gem, cl));
+    assert(gem.ok && cl.ok);
+    assert(gem.meter[0].percent == 9);
+    assert(gem.meter[1].percent == 31);
+    assert(gem.meter[2].percent == -1);
+    assert(gem.meter[0].resetsAt == "2026-12-10T20:39:44Z");
+    assert(gem.meter[1].resetsAt == "2026-12-13T20:23:23Z");
+    assert(cl.meter[0].percent == 0);
+    assert(cl.meter[1].percent == 0);
+    assert(cl.meter[0].resetsAt.empty());
 
-    AntigravityUsage zero;
-    assert(ParseQuotaSummary(
-        R"({"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-weekly","window":"weekly"}]}]})",
-        zero));
-    assert(zero.weeklyPercent == 100);
+    AiUsage g2, c2;
+    assert(!ParseAntigravityQuota(
+        R"({"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-weekly","window":"weekly","remainingFraction":0.5}]}]}})",
+        g2, c2));
+    assert(g2.ok);
+    assert(g2.meter[1].percent == 50);
+    assert(g2.meter[0].percent == -1);
+    assert(!c2.ok && c2.error == AiError::Parse);
 
-    AntigravityUsage renamed;
-    assert(ParseQuotaSummary(
-        R"({"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"a-new-id","window":"weekly","remainingFraction":0.5}]}]})",
-        renamed));
-    assert(renamed.weeklyPercent == 50);
+    AiUsage g3, c3;
+    assert(ParseAntigravityQuota(
+        R"({"groups":[{"displayName":"Gemini Models","buckets":[
+          {"bucketId":"renamed-5h","window":"5h","remainingFraction":0.25},
+          {"bucketId":"renamed-wk","window":"weekly","disabled":true}]}]}})",
+        g3, c3));
+    assert(g3.meter[0].percent == 75);
+    assert(g3.meter[1].percent == 100);
 
-    AntigravityUsage third;
-    assert(!ParseQuotaSummary(
-        R"({"groups":[{"displayName":"Claude and GPT models","buckets":[{"bucketId":"3p-weekly","window":"weekly","remainingFraction":0.3}]}]})",
-        third));
-    assert(third.error == AiError::Parse);
-
-    AntigravityUsage off;
-    assert(ParseQuotaSummary(
-        R"({"groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-weekly","window":"weekly","remainingFraction":1,"disabled":true}]}]})",
-        off));
-    assert(off.weeklyPercent == 100);
-
-    AntigravityUsage s;
-    s.ok = true;
-    s.weeklyPercent = 79;
-    assert(AntigravitySeverity(s) == 0);
-    s.weeklyPercent = 80;
-    assert(AntigravitySeverity(s) == 1);
-    s.weeklyPercent = 100;
-    assert(AntigravitySeverity(s) == 2);
-    s.ok = false;
-    assert(AntigravitySeverity(s) == 0);
-    assert(FormatAntigravityUsage(AntigravityUsage{}) == L"--");
-    assert(FormatAntigravityUsage(s) == L"--");
-    AntigravityUsage fresh;
-    fresh.ok = true;
-    fresh.weeklyPercent = 0;
-    assert(FormatAntigravityUsage(fresh) == L"0%");
-
+    AiUsage g4, c4;
+    assert(ParseAntigravityQuota(
+        R"({"groups":[{"displayName":"Claude and GPT models","buckets":[{"bucketId":"3p-weekly","window":"weekly","remainingFraction":0.3}]}]}})",
+        g4, c4));
+    assert(!g4.ok);
+    assert(c4.ok && c4.meter[1].percent == 70);
     std::puts("antigravity_usage_test: all passed");
     return 0;
 }
