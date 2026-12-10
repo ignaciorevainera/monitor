@@ -10,7 +10,7 @@ Proyecto: **Monitor**, unión de dos apps de monitoreo de Windows:
 
 ## Objetivo
 
-Una sola app nativa, sin admin, que muestra en la taskbar: métricas del sistema (CPU %, temp, RAM %, GPU %, temp, VRAM, temp SSD, espacio libre en disco, uso semanal de Antigravity, uso Claude/GPT de Antigravity) **a la izquierda**, con selector de ventana por proveedor para cada pool de Antigravity (Gemini y Claude/GPT por separado) y baterías de dispositivos inalámbricos **a la derecha**, con el mismo espaciado entre todos los ítems. Uso personal + compartir con un par de amigos. Repo público propio `ignaciorevainera/monitor`, historial git del fork conservado.
+Una sola app nativa, sin admin, que muestra en la taskbar: métricas del sistema (CPU %, temp, RAM %, GPU %, temp, VRAM, temp SSD, espacio libre en disco, uso de OpenCode Go, uso semanal de Antigravity Gemini, uso Claude/GPT de Antigravity) **a la izquierda**, con selector de ventana por proveedor para cada pool de Antigravity (Gemini y Claude/GPT por separado) y baterías de dispositivos inalámbricos **a la derecha**, con el mismo espaciado entre todos los ítems. Uso personal + compartir con un par de amigos. Repo público propio `ignaciorevainera/monitor`, historial git del fork conservado.
 
 ## No-objetivos
 
@@ -139,7 +139,7 @@ Release de GitHub (sin firma): `Monitor-Setup-x.y.z.exe` + portable zip; README 
 **Aceptación:** un amigo instala desde la release y todo funciona con defaults sensatos.
 
 ### Etapa 6 — Futuro (backlog corto)
-Opciones de orden y gap en menú (D7); selector de unidad para `DiskSpace`; logo PNG para OpenCode; uso de Antigravity (pools Gemini y Claude/GPT, con selector de ventana por proveedor) ya implementado; renombrado interno + migración de datos (identidad heredada, D3); `MetricProvider` para métricas nuevas (red/energía/uptime); historial genérico reusando `battery_history`; activación del updater (clave nueva + CHANNEL stable + `build.yml:33` + `sign-release.ps1`); Authenticode si se justifica.
+Opciones de orden y gap en menú (D7); selector de unidad para `DiskSpace`; logo PNG para OpenCode; renombrado interno + migración de datos (identidad heredada, D3); `MetricProvider` para métricas nuevas (red/energía/uptime); historial genérico reusando `battery_history`; activación del updater (clave nueva + CHANNEL stable + `build.yml:33` + `sign-release.ps1`); Authenticode si se justifica.
 
 ## Riesgos y rollback
 

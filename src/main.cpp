@@ -137,8 +137,8 @@ constexpr MetricSpec kMetrics[] = {
     { metrics::Id::Vram,     0xEEA0, L"VRAM",            L"V",    L"VRAM" },
     { metrics::Id::SsdTemp,  0xEDA2, L"SSD temperature", nullptr, L"SSD\u00B0" },
     { metrics::Id::DiskSpace, 0xE770, L"Disk space",     L"D",    L"DISK" },
-    { metrics::Id::OpenCodeUsage, 0xE943, L"OpenCode usage", L"OC", L"AI" },
-    { metrics::Id::AntigravityUsage, 0xE945, L"Antigravity usage", L"AG", L"AGY" },
+    { metrics::Id::OpenCodeUsage, 0xE943, L"OpenCode Go usage", L"OC", L"AI" },
+    { metrics::Id::AntigravityUsage, 0xE945, L"Antigravity Gemini usage", L"AG", L"AGY" },
     { metrics::Id::AntigravityClaudeUsage, 0xE945, L"Antigravity Claude/GPT usage", L"CG", L"CLAUDE" },
 };
 
@@ -972,9 +972,9 @@ const wchar_t* AiErrorReason(metrics::AiError err) {
         case metrics::AiError::NoToken:      return L"No API key set";
         case metrics::AiError::Unauthorized: return L"Invalid API key";
         case metrics::AiError::Forbidden:    return L"This key has no OpenCode Go subscription";
-        case metrics::AiError::RateLimited:  return L"OpenCode is rate limiting requests";
-        case metrics::AiError::Parse:        return L"Could not read OpenCode usage";
-        default:                             return L"Could not reach OpenCode";
+        case metrics::AiError::RateLimited:  return L"OpenCode Go is rate limiting requests";
+        case metrics::AiError::Parse:        return L"Could not read OpenCode Go usage";
+        default:                             return L"Could not reach OpenCode Go";
     }
 }
 
@@ -1764,6 +1764,23 @@ void ShowMenu() {
             AppendMenuW(loc, MF_STRING, base + static_cast<UINT>(metrics::Where::Tray), T(L"Notification area"));
             AppendMenuW(loc, MF_STRING, base + static_cast<UINT>(metrics::Where::Hidden), T(L"Hidden"));
             CheckMenuRadioItem(loc, base, base + 2, base + static_cast<UINT>(g_metricCfg.where[id]), MF_BYCOMMAND);
+            if (ms.id == metrics::Id::OpenCodeUsage || ms.id == metrics::Id::AntigravityUsage ||
+                ms.id == metrics::Id::AntigravityClaudeUsage) {
+                AppendMenuW(loc, MF_SEPARATOR, 0, nullptr);
+                if (ms.id == metrics::Id::OpenCodeUsage) {
+                    AppendMenuW(loc, MF_STRING, ID_OPENCODE_KEY, T(L"Set API key..."));
+                    AppendMenuW(loc, MF_STRING | (HasOpenCodeToken() ? 0 : MF_GRAYED), ID_OPENCODE_CLEAR, T(L"Clear API key"));
+                    AppendMenuW(loc, MF_STRING, ID_OPENCODE_GET, T(L"Get an API key..."));
+                    AppendMenuW(loc, MF_SEPARATOR, 0, nullptr);
+                    AppendAiDisplayMenu(loc, L"OpenCode Go shows", id, g_openCodeDisplay, true);
+                    AppendMenuW(loc, MF_SEPARATOR, 0, nullptr);
+                    AppendMenuW(loc, MF_STRING | (g_openCodeColors ? MF_CHECKED : 0), ID_OPENCODE_COLORS, T(L"Color by usage"));
+                } else if (ms.id == metrics::Id::AntigravityUsage) {
+                    AppendAiDisplayMenu(loc, L"Antigravity Gemini shows", id, g_agDisplay, false);
+                } else {
+                    AppendAiDisplayMenu(loc, L"Antigravity Claude/GPT shows", id, g_agClaudeDisplay, false);
+                }
+            }
             AppendMenuW(mm, MF_POPUP, (UINT_PTR)loc, T(ms.name));
         }
         AppendMenuW(mm, MF_SEPARATOR, 0, nullptr);
@@ -1792,16 +1809,6 @@ void ShowMenu() {
         AppendMenuW(lbl, MF_STRING, ID_LABEL_FIRST + 2, T(L"Both"));
         CheckMenuRadioItem(lbl, ID_LABEL_FIRST, ID_LABEL_FIRST + 2, ID_LABEL_FIRST + g_metricLabelStyle, MF_BYCOMMAND);
         AppendMenuW(mm, MF_POPUP, (UINT_PTR)lbl, T(L"Component label"));
-        HMENU oc = CreatePopupMenu();
-        AppendMenuW(oc, MF_STRING, ID_OPENCODE_KEY, T(L"Set API key..."));
-        AppendMenuW(oc, MF_STRING | (HasOpenCodeToken() ? 0 : MF_GRAYED), ID_OPENCODE_CLEAR, T(L"Clear API key"));
-        AppendMenuW(oc, MF_STRING, ID_OPENCODE_GET, T(L"Get an API key..."));
-        AppendMenuW(oc, MF_SEPARATOR, 0, nullptr);
-        AppendAiDisplayMenu(oc, L"OpenCode shows", 8, g_openCodeDisplay, true);
-        AppendMenuW(oc, MF_STRING | (g_openCodeColors ? MF_CHECKED : 0), ID_OPENCODE_COLORS, T(L"Color by usage"));
-        AppendMenuW(mm, MF_POPUP, (UINT_PTR)oc, T(L"OpenCode"));
-        AppendAiDisplayMenu(mm, L"Antigravity shows", 9, g_agDisplay, false);
-        AppendAiDisplayMenu(mm, L"Claude/GPT shows", 10, g_agClaudeDisplay, false);
         if (!g_metricSnap.ok[static_cast<int>(metrics::Id::CpuTemp)]) {
             static pawnio::PioState pioState = pawnio::PioState::Failed;
             static bool pioChecked = false;
