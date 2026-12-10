@@ -12,7 +12,7 @@
 Monitor reúne en una sola ventana invisible sobre la taskbar dos tipos de información:
 
 - **Baterías inalámbricas:** ratones, teclados, auriculares, mandos, earbuds (Galaxy Buds, AirPods/Beats, Nothing/CMF, Google Fast Pair), dispositivos Bluetooth y teléfonos de Phone Link, además de auriculares compatibles con [HeadsetControl](https://github.com/Sapd/HeadsetControl). Incluye nombres personalizados, colores de marca, alertas de batería baja e historial local de 30 días.
-- **Nueve métricas del sistema:** uso de CPU, temperatura de CPU, uso de RAM, uso de GPU, temperatura de GPU, VRAM, temperatura de SSD, espacio libre en disco y uso de OpenCode Go.
+- **Diez métricas del sistema:** uso de CPU, temperatura de CPU, uso de RAM, uso de GPU, temperatura de GPU, VRAM, temperatura de SSD, espacio libre en disco, uso de OpenCode Go y uso semanal de Antigravity (Google AI Pro), leído de la sesión local del CLI `agy`; nunca se escribe ni se envía excepto a la API de Google.
 
 Cada métrica puede estar en la **barra de tareas**, en el **área de notificación** u **oculta**. El disco muestra GB libres, % libre o % usado (lee la unidad de Windows y se actualiza cada 60 s). OpenCode Go muestra `5 h / semanal / mensual` o **sólo el mensual con su `%`**, con color según el consumo que se puede activar o desactivar; usa el logo oficial de OpenCode y una clave API personal guardada cifrada con DPAPI (nunca lee la sesión local de OpenCode ni Gemini).
 
@@ -85,6 +85,7 @@ make test
 - `--metrics-dump`: imprime una instantánea de las métricas disponibles y sale.
 - `--list` / `--dump`: lista los dispositivos detectados o volca todos los HID.
 - `--demo`: ejecuta con datos sintéticos (no se guardan).
+- `--ag-usage`: imprime el uso semanal de Antigravity y sale.
 - `--quit`: pide a la instancia en marcha que sala limpiamente.
 - `--report`: abre el formulario para solicitar soporte de un dispositivo.
 

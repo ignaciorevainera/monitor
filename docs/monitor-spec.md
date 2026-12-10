@@ -10,7 +10,7 @@ Proyecto: **Monitor**, unión de dos apps de monitoreo de Windows:
 
 ## Objetivo
 
-Una sola app nativa, sin admin, que muestra en la taskbar: métricas del sistema (CPU %, temp, RAM %, GPU %, temp, VRAM, temp SSD, espacio libre en disco) **a la izquierda** y baterías de dispositivos inalámbricos **a la derecha**, con el mismo espaciado entre todos los ítems. Uso personal + compartir con un par de amigos. Repo público propio `ignaciorevainera/monitor`, historial git del fork conservado.
+Una sola app nativa, sin admin, que muestra en la taskbar: métricas del sistema (CPU %, temp, RAM %, GPU %, temp, VRAM, temp SSD, espacio libre en disco, uso semanal de Antigravity) **a la izquierda** y baterías de dispositivos inalámbricos **a la derecha**, con el mismo espaciado entre todos los ítems. Uso personal + compartir con un par de amigos. Repo público propio `ignaciorevainera/monitor`, historial git del fork conservado.
 
 ## No-objetivos
 
@@ -47,7 +47,7 @@ Una sola app nativa, sin admin, que muestra en la taskbar: métricas del sistema
 `WidgetItem` (`src/widget.h:29`) ya existe; se **extiende**, no se crea:
 
 ```
-enum class MetricId { CpuUsage, CpuTemp, RamUsage, GpuUsage, GpuTemp, Vram, SsdTemp, DiskSpace, OpenCodeUsage };  // orden de TraySense + disco + OpenCode Go
+enum class MetricId { CpuUsage, CpuTemp, RamUsage, GpuUsage, GpuTemp, Vram, SsdTemp, DiskSpace, OpenCodeUsage, AntigravityUsage };  // orden de TraySense + disco + OpenCode Go + Antigravity
 struct WidgetItem {
     // ...campos existentes (baterías)...
     MetricId metric;                     // item de métrica cuando kind == Other y metric != -1
@@ -139,7 +139,7 @@ Release de GitHub (sin firma): `Monitor-Setup-x.y.z.exe` + portable zip; README 
 **Aceptación:** un amigo instala desde la release y todo funciona con defaults sensatos.
 
 ### Etapa 6 — Futuro (backlog corto)
-Opciones de orden y gap en menú (D7); selector de unidad para `DiskSpace`; logo PNG para OpenCode y soporte Gemini (cuando exista endpoint oficial); renombrado interno + migración de datos (identidad heredada, D3); `MetricProvider` para métricas nuevas (red/energía/uptime); historial genérico reusando `battery_history`; activación del updater (clave nueva + CHANNEL stable + `build.yml:33` + `sign-release.ps1`); Authenticode si se justifica.
+Opciones de orden y gap en menú (D7); selector de unidad para `DiskSpace`; logo PNG para OpenCode; uso semanal de Antigravity ya implementado (quedan fuera su ventana de 5 h y el pool Claude/GPT; Gemini sigue sin soporte); renombrado interno + migración de datos (identidad heredada, D3); `MetricProvider` para métricas nuevas (red/energía/uptime); historial genérico reusando `battery_history`; activación del updater (clave nueva + CHANNEL stable + `build.yml:33` + `sign-release.ps1`); Authenticode si se justifica.
 
 ## Riesgos y rollback
 
