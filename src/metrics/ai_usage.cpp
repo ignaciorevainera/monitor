@@ -161,16 +161,29 @@ std::wstring FormatAiUsage(const AiUsage& ai) {
 
 std::wstring FormatAiUsage(const AiUsage& ai, AiDisplay display) {
     if (!ai.ok) return L"--";
-    if (display == AiDisplay::MonthlyOnly) return std::to_wstring(ai.meter[2].percent) + L"%";
-    return std::to_wstring(ai.meter[0].percent) + L"/" +
-           std::to_wstring(ai.meter[1].percent) + L"/" +
-           std::to_wstring(ai.meter[2].percent);
+    if (display == AiDisplay::All) {
+        std::wstring out;
+        for (int i = 0; i < 3; i++) {
+            if (ai.meter[i].percent < 0) continue;
+            if (!out.empty()) out += L"/";
+            out += std::to_wstring(ai.meter[i].percent);
+        }
+        return out.empty() ? L"--" : out;
+    }
+    const int idx = display == AiDisplay::FiveHour ? 0 : display == AiDisplay::Weekly ? 1 : 2;
+    return ai.meter[idx].percent < 0 ? L"--" : std::to_wstring(ai.meter[idx].percent) + L"%";
 }
 
 int AiPercent(const AiUsage& ai, AiDisplay display) {
     if (!ai.ok) return -1;
-    if (display == AiDisplay::MonthlyOnly) return ai.meter[2].percent;
-    return std::max({ ai.meter[0].percent, ai.meter[1].percent, ai.meter[2].percent });
+    if (display == AiDisplay::All) {
+        int best = -1;
+        for (int i = 0; i < 3; i++) best = std::max(best, ai.meter[i].percent);
+        return best;
+    }
+    return display == AiDisplay::FiveHour ? ai.meter[0].percent
+         : display == AiDisplay::Weekly ? ai.meter[1].percent
+                                        : ai.meter[2].percent;
 }
 
 std::wstring FormatAiReset(const std::string& iso) {
@@ -193,6 +206,7 @@ int AiSeverity(const AiUsage& ai) {
     if (!ai.ok) return 0;
     int sev = 0;
     for (int i = 0; i < 3; i++) {
+        if (ai.meter[i].percent < 0) continue;
         if (ai.meter[i].limited || ai.meter[i].percent >= 100) return 2;
         if (ai.meter[i].percent >= 80) sev = 1;
     }

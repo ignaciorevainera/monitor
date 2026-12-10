@@ -20,9 +20,9 @@ int main() {
     assert(a.meter[2].percent == 50 && !a.meter[2].limited);
     assert(FormatAiUsage(a) == L"30/100/50");
     assert(FormatAiUsage(a, AiDisplay::All) == L"30/100/50");
-    assert(FormatAiUsage(a, AiDisplay::MonthlyOnly) == L"50%");
+    assert(FormatAiUsage(a, AiDisplay::Monthly) == L"50%");
     assert(AiPercent(a, AiDisplay::All) == 100);
-    assert(AiPercent(a, AiDisplay::MonthlyOnly) == 50);
+    assert(AiPercent(a, AiDisplay::Monthly) == 50);
     assert(AiSeverity(a) == 2);
 
     AiUsage warn = a;
@@ -41,9 +41,9 @@ int main() {
     assert(bad.error == AiError::Parse);
     assert(!bad.ok);
     assert(FormatAiUsage(bad) == L"--");
-    assert(FormatAiUsage(bad, AiDisplay::MonthlyOnly) == L"--");
+    assert(FormatAiUsage(bad, AiDisplay::Monthly) == L"--");
     assert(AiPercent(bad, AiDisplay::All) == -1);
-    assert(AiPercent(bad, AiDisplay::MonthlyOnly) == -1);
+    assert(AiPercent(bad, AiDisplay::Monthly) == -1);
     assert(AiSeverity(bad) == 0);
 
     assert(FormatAiReset("2026-11-21T15:00:00.000Z") == L"2026-11-21 15:00 UTC");
@@ -70,6 +70,33 @@ int main() {
     limited.ok = true;
     limited.meter[1] = { 10, true, "" };  // rate-limited below every threshold still reads critical
     assert(AiSeverity(limited) == 2);
+
+    static_assert(static_cast<uint8_t>(AiDisplay::All) == 0, "persisted value");
+    static_assert(static_cast<uint8_t>(AiDisplay::Monthly) == 1, "legacy MonthlyOnly");
+    static_assert(static_cast<uint8_t>(AiDisplay::FiveHour) == 2, "new 5h");
+    static_assert(static_cast<uint8_t>(AiDisplay::Weekly) == 3, "new weekly");
+
+    AiUsage two{};
+    two.ok = true;
+    two.meter[0] = { 20, false, "" };
+    two.meter[1] = { 40, false, "" };
+    two.meter[2].percent = -1;
+    assert(FormatAiUsage(two, AiDisplay::All) == L"20/40");
+    assert(FormatAiUsage(two, AiDisplay::FiveHour) == L"20%");
+    assert(FormatAiUsage(two, AiDisplay::Weekly) == L"40%");
+    assert(FormatAiUsage(two, AiDisplay::Monthly) == L"--");
+    assert(AiPercent(two, AiDisplay::All) == 40);
+    assert(AiPercent(two, AiDisplay::FiveHour) == 20);
+    assert(AiPercent(two, AiDisplay::Weekly) == 40);
+    assert(AiPercent(two, AiDisplay::Monthly) == -1);
+    assert(AiSeverity(two) == 0);
+
+    AiUsage exhausted{};
+    exhausted.ok = true;
+    exhausted.meter[0] = { 100, true, "" };
+    exhausted.meter[1].percent = -1;
+    exhausted.meter[2].percent = -1;
+    assert(AiSeverity(exhausted) == 2);
 
     std::puts("ai_usage_test: all passed");
     return 0;
