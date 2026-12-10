@@ -39,7 +39,7 @@ build/app_res.o: res/app.rc res/app.manifest res/app.ico res/app_light.ico build
 clean:
 	rm -rf build Monitor.exe Monitor.TempHelper.exe
 
-test: test-update-core test-update-win test-update-signature test-metrics test-ai-usage test-opencode-token test-opencode-icon test-overflow test-temp-file test-temp-alerts test-usage-alerts
+test: test-antigravity-usage test-update-core test-update-win test-update-signature test-metrics test-ai-usage test-opencode-token test-opencode-icon test-overflow test-temp-file test-temp-alerts test-usage-alerts
 	@mkdir -p build
 	$(CXX) -std=c++17 -O2 -Wall tests/device_aliases_test.cpp -o build/device_aliases_test.exe
 	./build/device_aliases_test.exe
@@ -138,6 +138,11 @@ test-update-win: build/version.h build/app_res.o
 
 FORCE:
 
+test-antigravity-usage:
+	@mkdir -p build
+	$(CXX) -std=c++17 -O2 -Wall -Wextra tests/antigravity_usage_test.cpp src/metrics/antigravity_usage_model.cpp -o build/antigravity_usage_test.exe
+	./build/antigravity_usage_test.exe
+
 test-metrics:
 	@mkdir -p build
 	$(CXX) -std=c++17 -O2 -Wall -Wextra tests/metrics_test.cpp src/metrics/metrics_format.cpp -o build/metrics_test.exe
@@ -179,4 +184,4 @@ test-opencode-icon:
 	    -o build/opencode_icon_test.exe -lgdi32 -luser32
 	./build/opencode_icon_test.exe
 
-.PHONY: all clean test test-update-core test-update-win test-update-signature test-metrics test-ai-usage test-opencode-token test-opencode-icon test-overflow test-temp-file test-temp-alerts test-usage-alerts FORCE
+.PHONY: all clean test test-antigravity-usage test-update-core test-update-win test-update-signature test-metrics test-ai-usage test-opencode-token test-opencode-icon test-overflow test-temp-file test-temp-alerts test-usage-alerts FORCE
