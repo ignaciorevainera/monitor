@@ -31,6 +31,8 @@ int main() {
     long long ms = 0;
     assert(ParseRfc3339UtcMs("2026-12-09T18:12:33.2460101Z", ms));
     assert(ms == 1796839953246LL);
+    assert(ParseRfc3339UtcMs("2026-12-09T15:12:33.2460101-03:00", ms));
+    assert(ms == 1796839953246LL);
     assert(!ParseRfc3339UtcMs("2026-12-09 18:12:33", ms));
 
     assert(UrlEncodeForm("1//0ab-_.") == "1%2F%2F0ab-_.");

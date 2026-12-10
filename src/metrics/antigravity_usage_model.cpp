@@ -308,9 +308,26 @@ bool ParseKeyringCredential(const std::string& json, AntigravityCredential& out)
 }
 
 bool ParseRfc3339UtcMs(const std::string& iso, long long& out) {
-    // YYYY-MM-DDTHH:MM:SS[.frac]Z, frac 1-7 digits, only first 3 used (ms).
+    // YYYY-MM-DDTHH:MM:SS[.frac](Z | +HH:MM | -HH:MM), frac 1-7 digits, only first 3 used (ms).
     const size_t n = iso.size();
-    if (n < 20 || iso[n - 1] != 'Z') return false;
+    if (n < 20) return false;
+    long long offsetMinutes = 0;
+    size_t coreEnd = 0;  // index just past the seconds/fraction core
+    if (iso[n - 1] == 'Z') {
+        coreEnd = n - 1;
+    } else if (n >= 25 && iso[n - 3] == ':' && (iso[n - 6] == '+' || iso[n - 6] == '-')) {
+        const size_t digitPos[] = { n - 5, n - 4, n - 2, n - 1 };
+        for (int p2 : digitPos) {
+            if (!std::isdigit(static_cast<unsigned char>(iso[p2]))) return false;
+        }
+        const int oh = (iso[n - 5] - '0') * 10 + (iso[n - 4] - '0');
+        const int om = (iso[n - 2] - '0') * 10 + (iso[n - 1] - '0');
+        if (oh > 23 || om > 59) return false;
+        offsetMinutes = (iso[n - 6] == '-') ? -(oh * 60 + om) : (oh * 60 + om);
+        coreEnd = n - 6;
+    } else {
+        return false;
+    }
     if (iso[4] != '-' || iso[7] != '-' || iso[10] != 'T' || iso[13] != ':' || iso[16] != ':') return false;
     const int digitPos[] = { 0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18 };
     for (int p : digitPos) {
@@ -318,12 +335,12 @@ bool ParseRfc3339UtcMs(const std::string& iso, long long& out) {
     }
 
     int msPart = 0;
-    if (n == 20) {
+    if (coreEnd == 19) {
         // no fraction
     } else if (iso[19] == '.') {
-        const size_t fracLen = n - 21;  // between '.' at 19 and 'Z' at n-1
+        const size_t fracLen = coreEnd - 20;  // between '.' at 19 and the zone suffix
         if (fracLen < 1 || fracLen > 7) return false;
-        for (size_t i = 20; i < n - 1; i++) {
+        for (size_t i = 20; i < coreEnd; i++) {
             if (!std::isdigit(static_cast<unsigned char>(iso[i]))) return false;
         }
         const size_t take = std::min<size_t>(fracLen, 3);
@@ -352,7 +369,7 @@ bool ParseRfc3339UtcMs(const std::string& iso, long long& out) {
     if (hour > 23 || minute > 59 || second > 59) return false;
 
     const long long days = DaysFromCivil(year, static_cast<unsigned>(month), static_cast<unsigned>(day));
-    out = (((days * 24 + hour) * 60 + minute) * 60 + second) * 1000LL + msPart;
+    out = (((days * 24 + hour) * 60 + minute) * 60 + second) * 1000LL + msPart - offsetMinutes * 60000LL;
     return true;
 }
 

@@ -31,6 +31,7 @@
 #include "widget.h"
 #include "update_win.h"
 #include "update_apply.h"
+#include "metrics/antigravity_usage.h"
 #include "metrics/metrics.h"
 #include "metrics/opencode_token.h"
 #include "metrics/pawnio.h"
@@ -2185,7 +2186,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
                     L"--dump   Print every HID collection and device\n"
                     L"--report Open the \"Request support for a device\" window\n"
                     L"--demo   Show sample devices\n"
-                    L"--quit   Quit a running instance",
+                    L"--quit   Quit a running instance\n"
+                    L"--ag-usage  Print the Antigravity weekly usage and exit",
                     L"Monitor", MB_OK | MB_ICONINFORMATION);
         return 0;
     }
@@ -2196,6 +2198,37 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     if (applyResult >= 0) return applyResult;
     if (cmdLine && wcsstr(cmdLine, L"--list")) return ListToConsole(false);
     if (cmdLine && wcsstr(cmdLine, L"--dump")) return ListToConsole(true);
+    if (cmdLine && wcsstr(cmdLine, L"--ag-usage")) {
+        metrics::AntigravityUsage usage;
+        metrics::FetchAntigravityUsage(usage);
+        HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+        if (!out || out == INVALID_HANDLE_VALUE) {
+            if (AttachConsole(ATTACH_PARENT_PROCESS)) out = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+        }
+        if (out && out != INVALID_HANDLE_VALUE) {
+            std::string line;
+            if (usage.ok) {
+                char buf[128];
+                std::snprintf(buf, sizeof(buf), "antigravity weekly=%d%% reset=%s\r\n", usage.weeklyPercent, usage.resetsAt.c_str());
+                line = buf;
+            } else {
+                const char* name = "network";
+                switch (usage.error) {
+                case metrics::AiError::None: name = "none"; break;
+                case metrics::AiError::NoToken: name = "no-token"; break;
+                case metrics::AiError::Unauthorized: name = "unauthorized"; break;
+                case metrics::AiError::Forbidden: name = "forbidden"; break;
+                case metrics::AiError::Network: name = "network"; break;
+                case metrics::AiError::RateLimited: name = "rate-limited"; break;
+                case metrics::AiError::Parse: name = "parse"; break;
+                }
+                line = std::string("antigravity error=") + name + "\r\n";
+            }
+            DWORD w = 0;
+            WriteFile(out, line.data(), static_cast<DWORD>(line.size()), &w, nullptr);
+        }
+        return 0;
+    }
     if (cmdLine && wcsstr(cmdLine, L"--metrics-dump")) {
         metrics::Snapshot snap{};
         metrics::TakeSnapshot(snap);
