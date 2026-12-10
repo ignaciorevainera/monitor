@@ -98,5 +98,6 @@ Monitor está bajo la **[GNU Affero General Public License v3.0 (AGPL-3.0)](LICE
 - **[PawnIO](https://github.com/namazso/PawnIO)**, de **namazso** — LGPL-2.1 (módulos de sensores usados por el helper).
 - **[OpenCode](https://opencode.ai)**, de **Anomaly** — logotipo oficial de la marca usado sólo para identificar la métrica de uso de OpenCode Go; OpenCode es una marca de Anomaly y su uso no implica respaldo ni patrocinio.
 - **Google Antigravity**, de **Google** — logotipo oficial de la marca usado sólo para identificar la métrica de uso semanal de Antigravity; Antigravity es una marca de Google y su uso no implica respaldo ni patrocinio.
+- **Claude**, de **Anthropic** — logotipo de la marca usado sólo para identificar la métrica de uso Claude/GPT de Antigravity; Claude es una marca de Anthropic y su uso no implica respaldo ni patrocinio.
 
 Los detalles completos están en `installer/THIRD_PARTY_NOTICES.txt`.

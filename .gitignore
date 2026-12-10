@@ -6,5 +6,6 @@ dist/
 third_party/*
 !third_party/opencode/
 !third_party/antigravity/
+!third_party/claude/
 .claude/
 CLAUDE.md

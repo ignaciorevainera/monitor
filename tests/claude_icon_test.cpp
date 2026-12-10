@@ -1,0 +1,42 @@
+#include "../src/claude_icon.h"
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+
+namespace {
+int MaxLum(const claude_icon::Sprite& s) {  // ink check: white variant is near #FFFFFF
+    int best = 0;
+    for (int i = 0; i < s.w * s.h; i++) {
+        const uint32_t p = s.pixels[i];
+        if (!(p >> 24)) continue;  // fully transparent
+        const int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
+        best = std::max(best, (r + g + b) / 3);
+    }
+    return best;
+}
+}  // namespace
+
+int main() {
+    using namespace claude_icon;
+    const Sprite& s12 = Strip(false, 12);
+    assert(s12.w == 12 && s12.h == 12 && s12.pixels);
+    const Sprite& s16 = Strip(false, 16);
+    assert(s16.w == 16 && s16.h == 16 && s16.pixels);
+    const Sprite& s32 = Strip(true, 32);
+    assert(s32.w == 32 && s32.h == 32);
+    const Sprite& big = Strip(false, 100);
+    assert(big.w == 48 && big.h == 48);
+    const Sprite& q = Square(false, 24);
+    assert(q.w == 24 && q.h == 24);
+
+    // Dark taskbar must get light (white) ink, light taskbar dark (#202124) ink.
+    assert(MaxLum(Strip(false, 16)) > 200);
+    assert(MaxLum(Strip(true, 16)) < 64);
+
+    HICON icon = CreateSquareIcon(true, 32);
+    assert(icon != nullptr);
+    DestroyIcon(icon);
+    std::puts("claude_icon_test: all passed");
+    return 0;
+}
