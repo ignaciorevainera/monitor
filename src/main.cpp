@@ -133,6 +133,7 @@ constexpr MetricSpec kMetrics[] = {
     { metrics::Id::SsdTemp,  0xEDA2, L"SSD temperature", nullptr, L"SSD\u00B0" },
     { metrics::Id::DiskSpace, 0xE770, L"Disk space",     L"D",    L"DISK" },
     { metrics::Id::OpenCodeUsage, 0xE943, L"OpenCode usage", L"OC", L"AI" },
+    { metrics::Id::AntigravityUsage, 0xE945, L"Antigravity usage", L"AG", L"AGY" },
 };
 
 // The component an alert belongs to, so its balloon carries that part's icon (CPU, RAM...).
@@ -976,6 +977,30 @@ std::wstring AiTip(const metrics::AiUsage& ai) {
     return tip;
 }
 
+const wchar_t* AntigravityErrorReason(metrics::AiError err) {
+    switch (err) {
+        case metrics::AiError::NoToken:      return L"Antigravity is not signed in (run agy once)";
+        case metrics::AiError::Unauthorized: return L"Antigravity credential expired (run agy again)";
+        case metrics::AiError::Forbidden:    return L"This Google account cannot use Antigravity";
+        case metrics::AiError::RateLimited:  return L"Google is rate limiting requests";
+        case metrics::AiError::Parse:        return L"Could not read Antigravity usage";
+        default:                             return L"Could not reach Google";
+    }
+}
+
+std::wstring AntigravityTip(const metrics::AntigravityUsage& ag) {
+    if (!ag.ok) {
+        return std::wstring(T(L"Antigravity usage")) + L": " + T(AntigravityErrorReason(ag.error));
+    }
+    std::wstring tip = std::wstring(T(L"Antigravity usage")) + L"\n" + T(L"Weekly") + L": " +
+                       metrics::FormatPercent(ag.weeklyPercent, true);
+    const std::wstring reset = metrics::FormatAiReset(ag.resetsAt);
+    if (!reset.empty()) {
+        tip += L" (" + TF(L"resets {time}", { { L"time", reset } }) + L")";
+    }
+    return tip;
+}
+
 std::wstring AiTrayTip(const metrics::AiUsage& ai) {
     if (!ai.ok) {
         std::wstring tip = std::wstring(T(L"OpenCode usage")) + L": " + T(AiErrorReason(ai.error));
@@ -1010,19 +1035,23 @@ void ApplyMetricTray(int id) {
     bool ok = g_hasMetricSnap && g_metricSnap.ok[id];
     const bool isDisk = id == static_cast<int>(metrics::Id::DiskSpace);
     const bool isAi = id == static_cast<int>(metrics::Id::OpenCodeUsage);
+    const bool isAg = id == static_cast<int>(metrics::Id::AntigravityUsage);
     bool isTemp = id == static_cast<int>(metrics::Id::CpuTemp) ||
                   id == static_cast<int>(metrics::Id::GpuTemp) ||
                   id == static_cast<int>(metrics::Id::SsdTemp);
     int sev = !ok ? 0
+                  : isAg ? (g_openCodeColors ? metrics::AntigravitySeverity(g_metricSnap.ag) : 0)
                   : isAi ? (g_openCodeColors ? metrics::AiSeverity(g_metricSnap.ai) : 0)
                   : isDisk ? metrics::DiskSeverity(g_metricSnap.val[id])
                   : isTemp ? metrics::SeverityFor(id, g_metricSnap.val[id]) : 0;
-    int val = ok ? (isAi ? std::clamp(metrics::AiPercent(g_metricSnap.ai, g_openCodeDisplay), 0, 100)
+    int val = ok ? (isAg ? std::clamp(g_metricSnap.ag.weeklyPercent, 0, 100)
+                         : isAi ? std::clamp(metrics::AiPercent(g_metricSnap.ai, g_openCodeDisplay), 0, 100)
                          : isDisk ? std::clamp(static_cast<int>(std::lround(100.0 - g_metricSnap.val[id])), 0, 100)
                          : isTemp ? static_cast<int>(std::lround(g_metricSnap.val[id]))
                                   : std::clamp(static_cast<int>(g_metricSnap.val[id] + 0.5), 0, 100))
                  : -1;
-    std::wstring tip = isAi ? AiTrayTip(g_metricSnap.ai)
+    std::wstring tip = isAg ? AntigravityTip(g_metricSnap.ag)
+                            : isAi ? AiTrayTip(g_metricSnap.ai)
                             : isDisk ? DiskTip(g_metricSnap)
                                      : (std::wstring(T(spec->name)) + L": " +
                                         (isTemp ? metrics::FormatTemp(g_metricSnap.val[id], ok)
@@ -1030,6 +1059,7 @@ void ApplyMetricTray(int id) {
     if (id == static_cast<int>(metrics::Id::CpuTemp)) {
         tip += std::wstring(L" (") + T(L"Thermal zone reading, not a CPU die sensor") + L")";
     }
+    if (isAg && tip.size() > 120) tip.resize(120);  // szTip is WCHAR[128]: clamp every branch
     if (isAi) {
         const UINT dpi = g_hwnd ? GetDpiForWindow(g_hwnd) : 0;
         const int size = GetSystemMetricsForDpi(SM_CXSMICON, dpi ? dpi : GetDpiForSystem());
@@ -1118,16 +1148,20 @@ void UpdateWidget() {
         bool ok = g_hasMetricSnap && g_metricSnap.ok[idx];
         bool isDisk = m.id == metrics::Id::DiskSpace;
         bool isAi = m.id == metrics::Id::OpenCodeUsage;
+        bool isAg = m.id == metrics::Id::AntigravityUsage;
         bool isTemp = m.id == metrics::Id::CpuTemp || m.id == metrics::Id::GpuTemp || m.id == metrics::Id::SsdTemp;
-        std::wstring valText = isAi ? metrics::FormatAiUsage(g_metricSnap.ai, g_openCodeDisplay)
+        std::wstring valText = isAg ? metrics::FormatAntigravityUsage(g_metricSnap.ag)
+                            : isAi ? metrics::FormatAiUsage(g_metricSnap.ai, g_openCodeDisplay)
                             : isDisk ? DiskText(g_metricSnap, g_diskDisplay, ok)
                             : isTemp ? metrics::FormatTemp(g_metricSnap.val[idx], ok)
                                      : metrics::FormatPercent(g_metricSnap.val[idx], ok);
-        int sev = isAi ? (g_openCodeColors ? metrics::AiSeverity(g_metricSnap.ai) : 0)
+        int sev = isAg ? (g_openCodeColors ? metrics::AntigravitySeverity(g_metricSnap.ag) : 0)
+                : isAi ? (g_openCodeColors ? metrics::AiSeverity(g_metricSnap.ai) : 0)
                 : !ok ? 0 : isDisk ? metrics::DiskSeverity(g_metricSnap.val[idx])
                 : isTemp ? metrics::SeverityFor(idx, g_metricSnap.val[idx]) : 0;
         if (!tip.empty()) tip += L"\n";
-        tip += isAi ? AiTip(g_metricSnap.ai)
+        tip += isAg ? AntigravityTip(g_metricSnap.ag)
+                    : isAi ? AiTip(g_metricSnap.ai)
                     : isDisk ? DiskTip(g_metricSnap) : (std::wstring(T(m.name)) + L": " + valText);
         if (m.id == metrics::Id::CpuTemp) {
             tip += std::wstring(L" (") + T(L"Thermal zone reading, not a CPU die sensor") + L")";
