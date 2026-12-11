@@ -24,7 +24,7 @@ enum class AiDisplay : uint8_t { All = 0, Monthly = 1, FiveHour = 2, Weekly = 3 
 bool ParseAiUsage(const std::string& json, AiUsage& out);
 std::wstring FormatAiUsage(const AiUsage& ai);  // all three periods
 std::wstring FormatAiUsage(const AiUsage& ai, AiDisplay display);
-int AiPercent(const AiUsage& ai, AiDisplay display);  // worst period, or monthly
+int AiPercent(const AiUsage& ai, AiDisplay display);  // selected window, or worst present period for All
 std::wstring FormatAiReset(const std::string& iso);
 int AiSeverity(const AiUsage& ai);
 

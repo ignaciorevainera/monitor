@@ -1024,7 +1024,7 @@ std::wstring AiTrayTip(const wchar_t* title, const metrics::AiUsage& ai, metrics
     tip += std::wstring(L" ") + metrics::FormatAiUsage(ai, display);
     const wchar_t* tag[3] = { L"5h", L"W", L"M" };
     for (int i = 0; i < 3; i++) {
-        if (!AiMeterWanted(i, display)) continue;
+        if (!AiMeterWanted(i, display) || ai.meter[i].percent < 0) continue;
         const std::wstring reset = metrics::FormatAiReset(ai.meter[i].resetsAt);
         if (!reset.empty()) tip += std::wstring(L" \u00B7 ") + tag[i] + L" " + reset.substr(11, 5);
     }

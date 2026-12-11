@@ -98,6 +98,13 @@ int main() {
     exhausted.meter[2].percent = -1;
     assert(AiSeverity(exhausted) == 2);
 
+    AiUsage none{};
+    none.ok = true;
+    assert(FormatAiUsage(none, AiDisplay::All) == L"--");
+    assert(AiPercent(none, AiDisplay::All) == -1);
+    assert(FormatAiUsage(none, AiDisplay::FiveHour) == L"--");
+    assert(AiPercent(none, AiDisplay::Weekly) == -1);
+
     std::puts("ai_usage_test: all passed");
     return 0;
 }

@@ -177,8 +177,7 @@ bool FetchOpenCodeUsage(const std::wstring& token, AiUsage& out) {
         out.error = AiError::Network;
     }
 
-    g_aiActiveRequest.store(nullptr, std::memory_order_release);
-    if (req) WinHttpCloseHandle(req);
+    if (req && g_aiActiveRequest.exchange(nullptr, std::memory_order_acq_rel) == req) WinHttpCloseHandle(req);  // exactly one close: stop sampler may have closed it already
     if (connection) WinHttpCloseHandle(connection);
     WinHttpCloseHandle(session);
     return ok;

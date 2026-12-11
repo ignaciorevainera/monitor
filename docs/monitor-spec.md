@@ -65,7 +65,7 @@ El strip se repinta solo si cambió algún valor visible (patrón firma de `main
 
 `src/metrics/` (solo Windows; se agrega a los wildcards de `Makefile:12` y `build.bat:16`, **no** a `build-linux.sh`):
 
-- `metrics.h` — enum, `Snapshot { double val[9]; bool ok[9]; }` con `diskFreeGb`/`diskTotalGb` y `AiUsage ai`, funciones puras de formato/severidad/umbrales (testeables).
+- `metrics.h` — enum, `Snapshot { double val[11]; bool ok[11]; }` con `diskFreeGb`/`diskTotalGb` y tres `AiUsage` (`ai`/`ag`/`agClaude`), funciones puras de formato/severidad/umbrales (testeables).
 - `metrics_sampler.cpp` — hilo propio, 5 s default, `PostMessage` del snapshot a la ventana principal. Prioridad `THREAD_PRIORITY_BELOW_NORMAL`. Pausa cuando la pantalla está apagada: `RegisterPowerSettingNotification(g_hwnd, GUID_CONSOLE_DISPLAY_STATE)` extendiendo el `WM_POWERBROADCAST` existente (`src/main.cpp:1081-1083`).
 - `metrics_sources.cpp` — lecturas portadas verbatim de `traysense.c`: CPU % `GetSystemTimes` (206-217), RAM % `GlobalMemoryStatusEx` (219-227), GPU % PDH `\GPU Engine(*)\Utilization Percentage` + VRAM `\GPU Adapter Memory(*)\Dedicated Usage` con `PdhAddEnglishCounterW` (578-590), GPU temp KMT `D3DKMTQueryAdapterInfo` tipo 62 + fallback NVML `nvml.dll` (348-366), CPU temp PDH `\Thermal Zone Information(*)\Temperature` con Kelvin→°C (260-269, 584-585), SSD temp IOCTL `StorageDeviceTemperatureProperty` sobre `\\.\PhysicalDriveN` access-0 (541-576).
 

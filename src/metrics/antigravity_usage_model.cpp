@@ -290,6 +290,7 @@ bool DecodeKeyringStorage(const std::string& raw, std::string& json) {
     return true;
 }
 
+// shortcut: std::string copies inside the model are not wiped; the Windows layer wipes blob/JSON, revisit if the model gains other secret inputs.
 bool ParseKeyringCredential(const std::string& json, AntigravityCredential& out) {
     std::string token;
     if (!ExtractObject(json, "\"token\"", token)) return false;
@@ -432,6 +433,8 @@ bool ParseAntigravityQuota(const std::string& json, AiUsage& gemini, AiUsage& cl
 
     bool gemFound = false;
     bool clFound = false;
+    bool filledGem[2] = { false, false };
+    bool filledCl[2] = { false, false };
 
     for (const std::string& group : groups) {
         std::string displayName;
@@ -484,7 +487,11 @@ bool ParseAntigravityQuota(const std::string& json, AiUsage& gemini, AiUsage& cl
             std::string resetTime;
             ExtractString(bucket, "\"resetTime\"", resetTime);
 
-            AiMeter& meter = target->meter[fiveHour ? 0 : 1];
+            const int wi = fiveHour ? 0 : 1;
+            bool& filled = (target == &gemini ? filledGem[wi] : filledCl[wi]);
+            if (filled) continue;  // duplicate bucket for same window: first wins
+            filled = true;
+            AiMeter& meter = target->meter[wi];
             meter.percent = pct;
             meter.resetsAt = resetTime;
             *found = true;
