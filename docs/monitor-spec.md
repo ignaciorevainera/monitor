@@ -139,7 +139,9 @@ Release de GitHub (sin firma): `Monitor-Setup-x.y.z.exe` + portable zip; README 
 **Aceptación:** un amigo instala desde la release y todo funciona con defaults sensatos.
 
 ### Etapa 6 — Futuro (backlog corto)
-Opciones de orden y gap en menú (D7); selector de unidad para `DiskSpace`; logo PNG para OpenCode; renombrado interno + migración de datos (identidad heredada, D3); `MetricProvider` para métricas nuevas (red/energía/uptime); historial genérico reusando `battery_history`; activación del updater (clave nueva + CHANNEL stable + `build.yml:33` + `sign-release.ps1`); Authenticode si se justifica.
+**UI propia (prioridad):** ventana principal de configuración al estilo ShareX (secciones, búsqueda, toggles) y menú contextual dibujado por la app (tema oscuro/claro, iconos Fluent, submenús, teclado y accesibilidad), reemplazando `TrackPopupMenu`.
+
+Resto: opciones de orden y gap en menú (D7); renombrado interno + migración de datos (identidad heredada, D3); `MetricProvider` para métricas nuevas (red/energía/uptime); historial genérico reusando `battery_history`; activación del updater (clave nueva + CHANNEL stable + `build.yml:33` + `sign-release.ps1`); Authenticode si se justifica.
 
 ## Riesgos y rollback
 
