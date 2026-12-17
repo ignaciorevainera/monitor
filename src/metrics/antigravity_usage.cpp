@@ -4,6 +4,7 @@
 #include <winhttp.h>
 
 #include <atomic>
+#include <cstdlib>
 #include <string>
 
 #include "../app_version.h"
@@ -250,11 +251,15 @@ bool FetchAntigravityUsage(AiUsage& gemini, AiUsage& claudeGpt) {
     };
 
     if (CredentialNeedsRefresh(cred, NowUnixMs()) && !cred.refreshToken.empty()) {
+        const char* oauthClientId = std::getenv("GOOGLE_OAUTH_CLIENT_ID");
+        const char* oauthClientSecret = std::getenv("GOOGLE_OAUTH_CLIENT_SECRET");
+        if (!oauthClientId || !oauthClientSecret) return fail(AiError::NoToken);
         std::string encodedRefreshToken = UrlEncodeForm(cred.refreshToken);
-        std::string form =
-            "client_id=__GOOGLE_OAUTH_CLIENT_ID__"
-            "&client_secret=__GOOGLE_OAUTH_CLIENT_SECRET__"
-            "&refresh_token=";
+        std::string form = "client_id=";
+        form += oauthClientId;
+        form += "&client_secret=";
+        form += oauthClientSecret;
+        form += "&refresh_token=";
         form += encodedRefreshToken;
         ZeroString(encodedRefreshToken);
         form += "&grant_type=refresh_token";
